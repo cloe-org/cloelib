@@ -1,7 +1,8 @@
 """CosmoPower-JAX emulators for the linear and nonlinear matter power spectrum.
 
-Uses ``cosmopower_jax`` (rather than the TensorFlow-based ``cosmopower``) for fast
-JAX-accelerated predictions. Covers LCDM, wCDM and w0waCDM, plus curvature and
+Uses ``cosmopower_jax`` (rather than the TensorFlow-based ``cosmopower``) and builds
+the spectra in JAX, so the classes can be constructed and queried inside ``jax.jit``
+and differentiated. Covers LCDM, wCDM and w0waCDM, plus curvature and
 running-spectral-index extensions, each over neutrino configurations N_mnu = 0-3.
 Every cosmology exposes ``Linear`` and ``NonLinear`` inner classes; the baseline
 models additionally offer halofit nonlinear variants. Each provides both the
@@ -20,11 +21,13 @@ from cloelib.cosmology.cosmology import (
     Perturbations,
     growth_rate_on_redshifts,
 )
-from cloelib.auxiliary.extrapolator import extend_spectra
+from cloelib.auxiliary.extrapolator import extend_logk2_power_law
 from cloelib.auxiliary.math_utils import ensure_z_zero_included
 
+import interpax
+import jax
+import jax.numpy as jnp
 import numpy as np
-from scipy import interpolate
 import os
 import urllib.request
 import warnings
@@ -152,6 +155,9 @@ CP_EMULATOR_BOUNDS = {
 def check_emulator_bounds(params: dict) -> None:
     """Validate emulator input parameters against their training-box bounds.
 
+    Traced values, inside ``jax.jit`` or ``jax.grad``, are not checked, as in
+    ``JAXBackground``; callers then enforce training-box priors themselves.
+
     Parameters
     ----------
     params : dict
@@ -161,35 +167,48 @@ def check_emulator_bounds(params: dict) -> None:
     Raises
     ------
     ValueError
-        If any parameter lies outside its emulator training range.
+        If any concrete parameter lies outside its emulator training range.
     """
     for key, value in params.items():
-        if key not in CP_EMULATOR_BOUNDS:
+        if key not in CP_EMULATOR_BOUNDS or isinstance(value, jax.core.Tracer):
             continue
         if np.prod(np.asarray(value) - CP_EMULATOR_BOUNDS[key]) > 0:
             raise ValueError(f"Parameter {key} out of emulator range.")
 
 
+class _BilinearInterpolator:
+    """Linear interpolation on a Cartesian (z, k) grid, clamped at its edges.
+
+    Linear in z and k themselves, like ``RectBivariateSpline(kx=1, ky=1)``,
+    returning shape ``(size(zs), size(ks))``. Query arrays need not be sorted.
+    """
+
+    def __init__(self, zs, ks, values):
+        """Store the coordinate grids and the corresponding two-dimensional values."""
+        self.zs = jnp.asarray(zs)
+        self.ks = jnp.asarray(ks)
+        self.values = jnp.asarray(values)
+
+    def __call__(self, zs, ks):
+        """Evaluate the Cartesian product of the requested redshifts and modes."""
+        z = jnp.clip(jnp.atleast_1d(zs), self.zs[0], self.zs[-1])
+        k = jnp.clip(jnp.atleast_1d(ks), self.ks[0], self.ks[-1])
+        return jax.vmap(
+            lambda zz: interpax.interp2d(
+                zz, k, self.zs, self.ks, self.values, method="linear"
+            )
+        )(z)
+
+
 def _extended_pk_cb(cb_file, params, z_emu, extrap_z, ns):
     """Predict and extend the cb P(k, z) grid from a CosmoPower-JAX cb emulator.
 
-    Built with the same ``extend_spectra`` options as the total-matter spectrum,
-    so the returned grid lands on the same ``(z, k)`` grid as ``Pk``.
+    Extended like the total-matter spectrum, so the returned grid lands on the
+    same ``(z, k)`` grid as ``Pk``.
     """
     emu = load_pk_emulator(emulator_data(cb_file))
-    Pk = np.array(emu.predict(params))
-    _, _, Pk_out = extend_spectra(
-        np.asarray(emu.modes),
-        z_emu,
-        Pk,
-        flag_range=True,
-        option_wavenumber="logk2",
-        option_redshift="power_law",
-        extrap_z=extrap_z,
-        option_cosmo="const",
-        ns=ns,
-    )
-    return Pk_out
+    Pk = jnp.asarray(emu.predict(params))
+    return extend_logk2_power_law(np.asarray(emu.modes), z_emu, Pk, extrap_z, ns)[2]
 
 
 # --------------------------------------------------------------------------- #
@@ -315,7 +334,7 @@ class _CosmoPowerPerturbations:
             "omch2": self.background.Omega_cdm0 * self.background.h**2,
             "H0": self.background.H0,
             "ns": self.background.ns,
-            "lnAs": np.log(self.background.As * 1e10),
+            "lnAs": jnp.log(self.background.As * 1e10),
         }
         for name, attribute in spec.params.items():
             self.params[name] = getattr(self.background, attribute)
@@ -328,7 +347,7 @@ class _CosmoPowerPerturbations:
         check_emulator_bounds(self.params)
 
         for key in self.params.keys():
-            self.params[key] = np.tile(self.params[key], len(self.z))
+            self.params[key] = jnp.tile(self.params[key], len(self.z))
         self.params["z"] = self.z
 
         if baryons:
@@ -342,30 +361,17 @@ class _CosmoPowerPerturbations:
             self.sigma_params["logT_AGN"] = np.tile(7.6, len(self.z))
             sigma_params = self.sigma_params
 
-        Pk = np.array(emulator.predict(self.params))
-        k_out, z_out, Pk_out = extend_spectra(
-            self.k_emu,
-            self.z,
-            Pk,
-            flag_range=True,
-            option_wavenumber="logk2",
-            option_redshift="power_law",
-            extrap_z=redshifts,
-            option_cosmo="const",
-            ns=self.background.ns,
+        Pk = jnp.asarray(emulator.predict(self.params))
+        self.k, self.z, self.Pk = extend_logk2_power_law(
+            self.k_emu, self.z, Pk, redshifts, self.background.ns
         )
-        self.k, self.z, self.Pk = k_out, z_out, Pk_out
-        self.Pk_interp = interpolate.RectBivariateSpline(
-            self.z, self.k, Pk_out, kx=1, ky=1
-        )
+        self.Pk_interp = _BilinearInterpolator(self.z, self.k, self.Pk)
         self.Pk_cb = _extended_pk_cb(
             cb_name, self.params, self.params["z"], redshifts, self.background.ns
         )
-        self.Pk_cb_interp = interpolate.RectBivariateSpline(
-            self.z, self.k, self.Pk_cb, kx=1, ky=1
-        )
+        self.Pk_cb_interp = _BilinearInterpolator(self.z, self.k, self.Pk_cb)
 
-        sigma_predictions = np.array(self.cp_SIGMA.predict(sigma_params))
+        sigma_predictions = jnp.asarray(self.cp_SIGMA.predict(sigma_params))
         self.sigma8 = sigma_predictions[:, 0]
         self.fsigma8 = sigma_predictions[:, 1]
 
@@ -390,7 +396,7 @@ class _CosmoPowerPerturbations:
             text += " Dark-matter-only halofit (no baryonic feedback)."
         return text
 
-    def matter_power_spectrum(self, zs, ks) -> np.ndarray:
+    def matter_power_spectrum(self, zs, ks) -> jnp.ndarray:
         """Compute the matter power spectrum P(k, z).
 
         Args:
@@ -398,11 +404,11 @@ class _CosmoPowerPerturbations:
             ks (numpy.ndarray): Wavenumbers in Mpc^-1.
 
         Returns:
-            pk (numpy.ndarray): Total-matter power spectrum.
+            pk (jax.Array): Total-matter power spectrum.
         """
         return self.Pk_interp(zs, ks)
 
-    def matter_power_spectrum_cb(self, zs, ks) -> np.ndarray:
+    def matter_power_spectrum_cb(self, zs, ks) -> jnp.ndarray:
         """Compute the CDM+baryon matter power spectrum P_cb(k, z).
 
         Args:
@@ -410,11 +416,11 @@ class _CosmoPowerPerturbations:
             ks (numpy.ndarray): Wavenumbers in Mpc^-1.
 
         Returns:
-            pk (numpy.ndarray): CDM+baryon (no neutrino) power spectrum.
+            pk (jax.Array): CDM+baryon (no neutrino) power spectrum.
         """
         return self.Pk_cb_interp(zs, ks)
 
-    def growth_factor(self, zs, ks) -> np.ndarray:
+    def growth_factor(self, zs, ks) -> jnp.ndarray:
         """Compute the growth factor D(z, k) = sqrt[P(z, k) / P(0, k)].
 
         Args:
@@ -422,11 +428,11 @@ class _CosmoPowerPerturbations:
             ks (numpy.ndarray): Wavenumbers in Mpc^-1.
 
         Returns:
-            (numpy.ndarray): The growth factor, normalised to D(z=0) = 1.
+            (jax.Array): The growth factor, normalised to D(z=0) = 1.
         """
-        return np.sqrt(self.Pk_interp(zs, ks) / self.Pk_interp(0, ks))
+        return jnp.sqrt(self.Pk_interp(zs, ks) / self.Pk_interp(0, ks))
 
-    def growth_factor_cb(self, zs, ks) -> np.ndarray:
+    def growth_factor_cb(self, zs, ks) -> jnp.ndarray:
         """Compute the cb growth factor D_cb(z, k) = sqrt[P_cb(z, k) / P_cb(0, k)].
 
         Args:
@@ -434,13 +440,13 @@ class _CosmoPowerPerturbations:
             ks (numpy.ndarray): Wavenumbers in Mpc^-1.
 
         Returns:
-            (numpy.ndarray): The cb growth factor, normalised to D_cb(z=0) = 1.
+            (jax.Array): The cb growth factor, normalised to D_cb(z=0) = 1.
         """
-        return np.sqrt(self.Pk_cb_interp(zs, ks) / self.Pk_cb_interp(0, ks))
+        return jnp.sqrt(self.Pk_cb_interp(zs, ks) / self.Pk_cb_interp(0, ks))
 
     def growth_rate(
         self, zs: Optional[np.ndarray] = None, ks: Optional[np.ndarray] = None
-    ) -> np.ndarray:
+    ) -> jnp.ndarray:
         """Compute the scale-independent growth rate f(z) = fsigma8 / sigma8.
 
         Args:
@@ -449,7 +455,7 @@ class _CosmoPowerPerturbations:
             ks (Optional[numpy.ndarray]): Wavenumbers used to broadcast f.
 
         Returns:
-            (numpy.ndarray): The growth rate, with shape (nz,) if ks is None
+            (jax.Array): The growth rate, with shape (nz,) if ks is None
                 and (nz, nk) otherwise.
         """
         return growth_rate_on_redshifts(

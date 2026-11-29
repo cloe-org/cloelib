@@ -22,6 +22,8 @@ class SplitLinearPerturbations:
         self.z = redshifts
         self.kmax = 100
         self.lin_perturbations = lin_perturbations
+        self.k = np.logspace(np.log10(1e-4), np.log10(self.kmax), 100)
+        self.sigma8 = None
 
     def matter_power_spectrum(
         self, zs, ks, hubble_units=False, k_hunit=False
@@ -122,7 +124,7 @@ class SplitLinearPerturbations:
         return self.pk_linear_cb
 
     def growth_factor(
-        self, zs, ks=np.logspace(np.log10(1e-5), np.log10(1e0), 200)
+        self, zs, ks
     ) -> np.ndarray:
         r"""
         Calculate the growth factor for given redshifts and wavenumbers.
@@ -174,16 +176,26 @@ class SplitLinearPerturbations:
         """
         Calculate the split sigma8 value. This is taken from the EBS and then
         rescaled with the growth as in 2301.03694, Equation (8).
-        Only works if the matter_power_spectrum function has been called.
-        This is to avoid repeatedly calling the ODE which takes time.
 
         Returns:
         --------
         sigma8: float
             The sigma8 value.
         """
-        return self.sigma8
 
+        if self.sigma8 is None:
+            Omega_m_geo = self.background.Omega_cdm0 + self.background.Omega_b0
+            # Compute the growth factor
+            g_z_geo = growth_function_ODE(self.background, self.z, Omega_m_geo)
+            g_z_growth = growth_function_ODE(
+                self.background, self.z, self.Omega_m_growth
+            )
+
+            # Rescale sigma_8
+            return g_z_growth[0] / g_z_geo[0] * self.lin_perturbations.sigma8_0()
+
+        else:
+            return self.sigma8
 
 class SplitNonLinearPerturbations:
     """Class to output the rescaled non-linear matter power spectrum for the
@@ -204,6 +216,7 @@ class SplitNonLinearPerturbations:
         self.lin_perturbations_split = lin_perturbations_split
         self.lin_perturbations_growth = lin_perturbations_growth
         self.nl_perturbations_growth = nl_perturbations_growth
+        self.k = np.logspace(np.log10(1e-4), np.log10(self.kmax), 100)
 
     def matter_power_spectrum(
         self, zs, ks, hubble_units=False, k_hunit=False
@@ -293,7 +306,7 @@ class SplitNonLinearPerturbations:
         return pk_nonlinear_cb.squeeze()
 
     def growth_factor(
-        self, zs, ks=np.logspace(np.log10(1e-5), np.log10(1e0), 200)
+        self, zs, ks
     ) -> np.ndarray:
         r"""
         Calculate the growth factor for given redshifts and wavenumbers.

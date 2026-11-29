@@ -123,9 +123,7 @@ class SplitLinearPerturbations:
         self.sigma8 = g_z_growth[0] / g_z_geo[0] * self.lin_perturbations.sigma8_0()
         return self.pk_linear_cb
 
-    def growth_factor(
-        self, zs, ks
-    ) -> np.ndarray:
+    def growth_factor(self, zs, ks) -> np.ndarray:
         r"""
         Calculate the growth factor for given redshifts and wavenumbers.
 
@@ -164,7 +162,7 @@ class SplitLinearPerturbations:
         growth_rate_f: numpy.ndarray
             Scale-independent growth rate f(z)
         """
-        growth_factor_D = self.growth_factor(self.z)[:, 0]
+        growth_factor_D = self.growth_factor(self.z, self.k)[:, 0]
 
         derivative_growth_factor_D = np.gradient(growth_factor_D, self.z)
 
@@ -196,6 +194,7 @@ class SplitLinearPerturbations:
 
         else:
             return self.sigma8
+
 
 class SplitNonLinearPerturbations:
     """Class to output the rescaled non-linear matter power spectrum for the
@@ -305,9 +304,7 @@ class SplitNonLinearPerturbations:
 
         return pk_nonlinear_cb.squeeze()
 
-    def growth_factor(
-        self, zs, ks
-    ) -> np.ndarray:
+    def growth_factor(self, zs, ks) -> np.ndarray:
         r"""
         Calculate the growth factor for given redshifts and wavenumbers.
 
@@ -352,7 +349,7 @@ class SplitNonLinearPerturbations:
         growth_rate_f: numpy.ndarray
             Scale-independent growth rate f(z)
         """
-        growth_factor_D = self.growth_factor(self.z)[:, 0]
+        growth_factor_D = self.growth_factor(self.z, self.k)[:, 0]
 
         derivative_growth_factor_D = np.gradient(growth_factor_D, self.z)
 

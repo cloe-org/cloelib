@@ -60,6 +60,14 @@ class DarkEmuHODParameters:
     logM_inc : float, optional
         Incompleteness characteristic mass [h^-1 M_sun] (default None).
         Required if alpha_inc is set.
+        alpha_inc/logM_inc are the halo-level incompleteness of the standard
+        HOD (a halo is kept or dropped as a whole); they cannot be used with
+        hod_type="independent".
+    alpha_inc_gal, logM_inc_gal : float, optional
+        Galaxy-level incompleteness for hod_type="independent" (each central
+        and satellite is kept independently, so the 1-halo pair counts scale
+        as f_inc_gal^2). Same functional form as alpha_inc/logM_inc. Both
+        default to None (no incompleteness) and must be set together.
 
     Attributes
     ----------
@@ -172,6 +180,8 @@ class DarkEmuHODParameters:
     sat_dist_type: Literal["emulator", "NFW"] = "emulator"
     alpha_inc: Optional[float] = None
     logM_inc: Optional[float] = None
+    alpha_inc_gal: Optional[float] = None
+    logM_inc_gal: Optional[float] = None
 
     def __post_init__(self):
         """Validate parameters after initialization."""
@@ -233,10 +243,26 @@ class DarkEmuHODParameters:
             raise ValueError(
                 f"sat_dist_type must be 'emulator' or 'NFW', got {self.sat_dist_type}"
             )
-        # Check incompleteness parameter consistency
+        # Check incompleteness parameter consistency: halo-level (alpha_inc,
+        # logM_inc) for the standard HOD, galaxy-level (alpha_inc_gal,
+        # logM_inc_gal) for the independent HOD.
         if (self.alpha_inc is None) != (self.logM_inc is None):
             raise ValueError(
                 "Both alpha_inc and logM_inc must be set together, or both None"
+            )
+        if (self.alpha_inc_gal is None) != (self.logM_inc_gal is None):
+            raise ValueError(
+                "Both alpha_inc_gal and logM_inc_gal must be set together, or both None"
+            )
+        if self.hod_type == "independent" and self.alpha_inc is not None:
+            raise ValueError(
+                "hod_type='independent' uses galaxy-level incompleteness; "
+                "use alpha_inc_gal and logM_inc_gal instead of alpha_inc and logM_inc"
+            )
+        if self.hod_type == "standard" and self.alpha_inc_gal is not None:
+            raise ValueError(
+                "hod_type='standard' uses halo-level incompleteness; "
+                "use alpha_inc and logM_inc instead of alpha_inc_gal and logM_inc_gal"
             )
 
     @property
@@ -296,11 +322,16 @@ class DarkEmuHODParameters:
             "poff": self.poff,
             "Roff": self.Roff,
             "sat_dist_type": self.sat_dist_type,
-            # Dark Emulator requires alpha_inc and logM_inc
-            # Default: no incompleteness (alpha_inc=0 gives f_inc=1)
-            "alpha_inc": self.alpha_inc if self.alpha_inc is not None else 0.0,
-            "logM_inc": self.logM_inc if self.logM_inc is not None else 13.0,
         }
+        if self.hod_type == "independent":
+            # galaxy-level incompleteness; omitted (None) means none
+            gparam["alpha_inc_gal"] = self.alpha_inc_gal
+            gparam["logM_inc_gal"] = self.logM_inc_gal
+        else:
+            # halo-level incompleteness of the standard HOD.
+            # Default: no incompleteness (alpha_inc=0 gives f_inc=1)
+            gparam["alpha_inc"] = self.alpha_inc if self.alpha_inc is not None else 0.0
+            gparam["logM_inc"] = self.logM_inc if self.logM_inc is not None else 13.0
         # Remove None values
         gparam = {k: v for k, v in gparam.items() if v is not None}
         return gparam
@@ -345,6 +376,8 @@ class DarkEmuHODParameters:
             "sat_dist_type",
             "alpha_inc",
             "logM_inc",
+            "alpha_inc_gal",
+            "logM_inc_gal",
         }
         filtered = {k: v for k, v in params.items() if k in valid_keys}
         return cls(**filtered)

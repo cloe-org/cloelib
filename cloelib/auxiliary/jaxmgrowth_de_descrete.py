@@ -686,7 +686,7 @@ class fde_a(MGrowth):
             E2_after = matter + (1.0 - omega0) * f_after
             # d delta/d tau scales as 1/H, and d tau/da scales as 1/H,
             # so dD/da scales as 1/H^2 = E2_before/E2_after.
-            scale = E2_before / E2_after #np.sqrt(E2_before / E2_after)
+            scale = E2_before / E2_after # to reproduce MGCAMB's synchronous gauge #np.sqrt(E2_before / E2_after) original implementation
             y = jnp.array([float(y[0]), float(y[1]) * scale])
             a_now = np.nextafter(a_j, np.inf)
 

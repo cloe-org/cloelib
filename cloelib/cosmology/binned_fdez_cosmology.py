@@ -68,15 +68,15 @@ def get_z_bin(z, zbin_edges):
     # - Values at or above last edge get the last bin index
     bin_idx = np.clip(bin_idx, -1, len(zbin_edges) - 2)
 
-    # For values exactly at the last edge, put them in the last bin
+    # For values exactly at the last edge, put them in the last bin.
+    # The scalar branch replaces the array with a Python int, so the
+    # return below has to accept either.
     if is_scalar:
         if z >= zbin_edges[-1]:
             bin_idx = len(zbin_edges) - 2
-    else:
-        bin_idx[z >= zbin_edges[-1]] = len(zbin_edges) - 2
-
-    # Return scalar if input was scalar, otherwise return array
-    return bin_idx.item() if is_scalar else bin_idx
+        return int(bin_idx)
+    bin_idx[z >= zbin_edges[-1]] = len(zbin_edges) - 2
+    return bin_idx
 
 
 def _first_bin_fde(z, z1, f_hi, w0_transition=-1.0):

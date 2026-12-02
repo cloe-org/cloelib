@@ -47,16 +47,104 @@ def _require_fde_unity_at_z0(z_i, fde_i):
         )
 
 
-def fde_of_z(z, z_i, fde_i):
-    _require_fde_unity_at_z0(z_i, fde_i)
-    z = np.asarray(z)
-    #spl_i = make_interp_spline(z_i, fde_i)
-    spl_i = CubicSpline(z_i, fde_i)
-    return spl_i(np.clip(z, z_i[0], z_i[-1]))
+def _free_fde_knots(z_i, fde_i):
+    """Knots owned by the spline once the low-redshift cubic is in use.
 
-def get_de_density(z, z_i, fde_i):
+    ``f_DE(0)`` is fixed to 1. A knot at ``z = 0`` is that anchor, not a
+    free node. The cubic runs from the anchor to the first knot at ``z > 0``.
+    """
+    z_knots = np.asarray(z_i, dtype=float).reshape(-1)
+    fde = np.asarray(fde_i, dtype=float).reshape(-1)
+    if z_knots.size != fde.size or z_knots.size == 0:
+        raise ValueError("z_i and fde_i must be non-empty and the same length")
+    if z_knots[0] == 0.0:
+        if z_knots.size < 2:
+            raise ValueError(
+                "w0_transition needs a knot at z > 0 so f_DE can "
+                "transition from 1 at z = 0 to f_DE at that knot"
+            )
+        z_free = z_knots[1:]
+        f_free = fde[1:]
+    elif z_knots[0] > 0.0:
+        z_free = z_knots
+        f_free = fde
+    else:
+        raise ValueError("with w0_transition, z_i must start at z = 0 or z > 0")
+    if float(z_free[0]) <= 0.0:
+        raise ValueError(
+            "the first free f_DE knot must lie at z > 0 so f_DE can "
+            "transition to 1 at z = 0"
+        )
+    return z_free, f_free
+
+
+def _lowz_fde_cubic(z, z1, f1, w0_transition):
+    """Cubic from 1 at ``z = 0`` to ``f1`` at ``z1``, flat at ``z1``.
+
+    Same polynomial as the first-bin ramp in ``binned_fdez_cosmology``.
+    ``w0_transition`` is ``w(z=0)`` of this ramp, not the cosmological
+    ``w_0``. It sets ``df/dz(0) = 3(w0_transition + 1)``. ``-1`` has zero
+    slope at the origin. The value and the slope at ``z1`` match a
+    constant continuation at ``f1``.
+    """
+    z_arr = np.asarray(z, dtype=float)
+    z1 = float(z1)
+    f1 = float(f1)
+    B = 3.0 * (float(w0_transition) + 1.0)
+    C = 3.0 * (f1 - 1.0) / z1**2 - 2.0 * B / z1
+    D = -2.0 * (f1 - 1.0) / z1**3 + B / z1**2
+    return 1.0 + B * z_arr + C * z_arr**2 + D * z_arr**3
+
+
+def _spline_fde(z, z_free, f_free):
+    """Cubic spline of the free knots, held fixed outside their range."""
+    z_arr = np.asarray(z, dtype=float)
+    if z_free.size == 1:
+        return np.full(z_arr.shape, float(f_free[0]), dtype=float)
+    spl = CubicSpline(z_free, f_free)
+    return np.asarray(spl(np.clip(z_arr, z_free[0], z_free[-1])), dtype=float)
+
+
+def fde_of_z(z, z_i, fde_i, w0_transition=None):
+    """Splined ``f_DE(z)``, optionally joined to 1 at ``z = 0`` by a cubic.
+
+    ``w0_transition is None`` builds a cubic spline through every knot and
+    holds ``f_DE`` at the end knots outside that range. A knot at ``z = 0``
+    must have amplitude 1, since that knot is ``f_DE(0)``.
+
+    A finite ``w0_transition`` is ``w(z=0)`` of a cubic on ``[0, z_1]``,
+    where ``z_1`` is the first knot at ``z > 0``. The cubic starts at
+    ``f_DE(0) = 1`` and reaches that knot's amplitude with zero slope:
+    the same ramp as a binned ``f_DE``. Above ``z_1``, ``f_DE`` is the
+    cubic spline of the knots at ``z > 0``, so those nodes are unchanged
+    by ``w0_transition``. The spline keeps its own slope at ``z_1``.
+    """
+    _require_fde_unity_at_z0(z_i, fde_i)
+    if w0_transition is None:
+        z = np.asarray(z)
+        #spl_i = make_interp_spline(z_i, fde_i)
+        spl_i = CubicSpline(z_i, fde_i)
+        return spl_i(np.clip(z, z_i[0], z_i[-1]))
+
+    z_free, f_free = _free_fde_knots(z_i, fde_i)
+    z1 = float(z_free[0])
+    z_arr = np.asarray(z, dtype=float)
+    scalar = z_arr.ndim == 0
+    z_arr = np.atleast_1d(z_arr)
+    fde = _spline_fde(z_arr, z_free, f_free)
+    below = z_arr < z1
+    if np.any(below):
+        fde = np.array(fde, dtype=float, copy=True)
+        fde[below] = _lowz_fde_cubic(z_arr[below], z1, f_free[0], w0_transition)
+    if scalar:
+        return fde[0]
+    return fde
+
+def get_de_density(z, z_i, fde_i, w0_transition=None):
     z = np.asarray(z)
-    fde_grid = np.asarray(fde_of_z(z, z_i, fde_i), dtype=float)
+    fde_grid = np.asarray(
+        fde_of_z(z, z_i, fde_i, w0_transition=w0_transition), dtype=float
+    )
     return fde_grid
 
 
@@ -71,17 +159,19 @@ def theta_to_H0(
     TCMB=2.7255,
     nnu=3.044,
     h0_bracket=(50.0, 90.0),
+    w0_transition=None,
 ):
     """H0 in km/s/Mpc for this splined ``f_DE(z)``, given ``theta = r_s / D_M(z_*)``.
 
     ``f_DE(z)`` is held at the end nodes outside ``z_i``, so the nodes should
-    cover the redshifts out to last scattering.
+    cover the redshifts out to last scattering. ``w0_transition`` is forwarded
+    to :func:`get_de_density`.
     """
     return _theta_to_H0(
         theta,
         omch2,
         ombh2,
-        lambda z: get_de_density(z, z_i, fde_i),
+        lambda z: get_de_density(z, z_i, fde_i, w0_transition=w0_transition),
         omega_k=omega_k,
         mnu=mnu,
         TCMB=TCMB,
@@ -98,6 +188,7 @@ class DESplinedDensityBackground:
         cosmology_dict: dict,
         z_i: np.ndarray,
         fde_i: np.ndarray,
+        w0_transition: Optional[float] = None,
     ) -> None:
         """
         Initialize the background.
@@ -113,11 +204,17 @@ class DESplinedDensityBackground:
             z_i (np.ndarray): Redshift knots of the spline.
             fde_i (np.ndarray): ``f_DE`` at those knots. If ``z_i[0] == 0``,
                 ``fde_i[0]`` must be 1.
+            w0_transition (float or None): ``w(z=0)`` of the cubic from
+                ``f_DE(0) = 1`` to the first knot at ``z > 0``. ``None``
+                keeps the spline through every knot. See :func:`fde_of_z`.
         """
         self.z_i = z_i
         self.fde_i = fde_i
+        self.w0_transition = None if w0_transition is None else float(w0_transition)
         _require_fde_unity_at_z0(self.z_i, self.fde_i)
-        
+        if self.w0_transition is not None:
+            _free_fde_knots(self.z_i, self.fde_i)
+
         self.H0 = cosmology_dict["H0"]
         self.h = self.H0 / 100.0
         self.Omega_b0 = cosmology_dict["Omega_b0"]
@@ -142,7 +239,7 @@ class DESplinedDensityBackground:
             np.ndarray: Hubble parameter values at specified redshifts.
         """
         DE_z_grid = get_de_density(
-            zs, self.z_i, self.fde_i
+            zs, self.z_i, self.fde_i, w0_transition=self.w0_transition
         )
         E_z_grid = np.sqrt(
             self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
@@ -168,7 +265,9 @@ class DESplinedDensityBackground:
 
         prepend_z0 = zs[0] != 0.0
         zz_ = np.hstack(([0.0], zs)) if prepend_z0 else zs
-        DE_z_grid = get_de_density(zz_, self.z_i, self.fde_i)
+        DE_z_grid = get_de_density(
+            zz_, self.z_i, self.fde_i, w0_transition=self.w0_transition
+        )
         E_z_grid = np.sqrt(
             self.Omega_m0 * pow(1.0 + zz_, 3) + (1 - self.Omega_m0) * DE_z_grid
         )
@@ -223,7 +322,9 @@ class DESplinedDensityBackground:
         Returns:
             np.ndarray: Matter density values.
         """
-        DE_z_grid = get_de_density(zs, self.z_i, self.fde_i)
+        DE_z_grid = get_de_density(
+            zs, self.z_i, self.fde_i, w0_transition=self.w0_transition
+        )
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_m0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -238,8 +339,8 @@ class DESplinedDensityBackground:
             np.ndarray: Baryonic density values at specified redshifts.
         """
         DE_z_grid = get_de_density(
-            zs, self.z_i, self.fde_i
-            )
+            zs, self.z_i, self.fde_i, w0_transition=self.w0_transition
+        )
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_b0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -291,9 +392,12 @@ class DESplinedDensityLinearPerturbations:
 
         self.z_i = background.z_i
         self.fde_i = background.fde_i
+        self.w0_transition = background.w0_transition
         self.a_grid = jnp.linspace(1e-4, 1.0, 512)
         z_grid = 1.0 / np.linspace(1e-4, 1.0, 512) - 1.0
-        fde_vals = fde_of_z(z_grid, background.z_i, background.fde_i)
+        fde_vals = fde_of_z(
+            z_grid, background.z_i, background.fde_i, w0_transition=self.w0_transition
+        )
         self.fde_vals = jnp.array(fde_vals)
 
         # Build background dict for MGrowth
@@ -433,7 +537,12 @@ class DESplinedDensityNonlinearPerturbations:
             w0, dz_wcdm = equivalent_wcdm_growth(
                 self.background,
                 self.z,
-                lambda z: get_de_density(z, self.background.z_i, self.background.fde_i),
+                lambda z: get_de_density(
+                    z,
+                    self.background.z_i,
+                    self.background.fde_i,
+                    w0_transition=self.background.w0_transition,
+                ),
             )
             # D of this model over D of the matched constant-w model.
             # dz_interp is k-independent; 0.01 only picks one column.

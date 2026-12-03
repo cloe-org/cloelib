@@ -290,8 +290,6 @@ When all mode amplitudes are zero, the fiducial redshift distributions
 are recovered, provided they are normalized. The default
 `shift_stretch` model does not require `dndz_modes`.
 
-
-
 ### CMBLensingTracer
 
 For CMB weak gravitational lensing (convergence) measurements.

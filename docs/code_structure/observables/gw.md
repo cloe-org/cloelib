@@ -179,7 +179,6 @@ assert lensing_window.shape == (1, len(z))
 Use these tracers with `AngularTwoPoint` as shown in the
 [GW summary-statistics example](../summary_statistics/gw.md).
 
-
 ## Redshift Distribution Systematics
 
 Both `GWNumberCountsTracer` and `GWWeakLensingTracer` support the same

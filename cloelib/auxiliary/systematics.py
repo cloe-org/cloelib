@@ -3,7 +3,7 @@
 import numpy as np
 import jax.numpy as jnp
 from jax import jit
-from typing import Union, TypeVar
+from typing import Union, TypeVar, Any
 
 T = TypeVar("T", bound=Union[jnp.ndarray, np.ndarray])
 
@@ -139,13 +139,13 @@ def modes_dndz_jax(
 
 
 def apply_dndz_systematics(
-    dndz,
-    z,
-    nuisance_params,
-    prefix,
-    model="shift_stretch",
-    modes=None,
-):
+    dndz: T,
+    z: T,
+    nuisance_params: dict[str, Any],
+    prefix: str,
+    model: str = "shift_stretch",
+    modes: T | None = None,
+) -> T:
     """Apply redshift distribution systematics to a set of n(z) distributions.
 
     Supports two models:

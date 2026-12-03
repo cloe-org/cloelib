@@ -53,11 +53,7 @@ from cloelib.auxiliary.math_utils import (
     cached_stacked_simpson,
     check_nonzero_redshifts,
 )
-from cloelib.auxiliary.systematics import (
-    modes_dndz_jax,
-    shift_dndz_jax,
-    stretch_dndz_jax,
-)
+from cloelib.auxiliary.systematics import apply_dndz_systematics
 from cloelib.observables.photo.contributions import CB, MATTER
 from cloelib.observables.photo.contributions import (
     IntrinsicAlignmentContribution,
@@ -751,7 +747,7 @@ class RSDContribution:
     def compute_kernel(self, z):
         H = self._tracer.background.hubble_parameter(z, units="km/s/Mpc")
         f = self._tracer.perturbations.growth_rate(z)
-        return self._tracer.dndz_shifted * (H * f / c_0)[None, :]
+        return self._tracer.dndz_with_systematics * (H * f / c_0)[None, :]
 
 
 class PositionsTracer:
@@ -773,10 +769,10 @@ class PositionsTracer:
     ):
         r"""Construct a tomographic photometric-position tracer.
 
-        ``dndz`` is expected to have shape ``(n_bin, len(z))``.
-        If `dndz_redshift_model="shift_stretch"` per-bin width transformations
-        are applied before redshift shifts. The redshift grid must not contain zero;
-        the window integrations assume a suitably sampled grid.
+        ``dndz`` is expected to have shape ``(n_bin, len(z))``with
+        normalized distributions. If `dndz_redshift_model="shift_stretch"`
+        per-bin width transformations are applied before redshift shifts.
+        ``z`` must not contain zero; the window integrations assume a suitably sampled grid.
 
         Args:
             perturbations: Backend providing the background and perturbation
@@ -813,7 +809,7 @@ class PositionsTracer:
                 `"modes"` applies the supplied redshift modes.
             dndz_modes: Fixed redshift modes, required when
                 `dndz_redshift_model="modes"`. Expected shape is `(n_modes, n_bin, len(z))`.
-                Their amplitudes are read from `nuisance_params`: ``dndz_mode_pos_{k+1}`.
+                Their amplitudes are read from `nuisance_params`: `dndz_mode_pos_{k+1}`.
 
         Raises:
             ValueError: If ``z`` contains zero, or
@@ -833,44 +829,14 @@ class PositionsTracer:
         self.nuisance_params = nuisance_params
         self.dndz = dndz
 
-        if dndz_redshift_model == "shift_stretch":
-            self.dz_pos_i = [
-                nuisance_params[f"dz_pos_{i + 1}"] for i in range(dndz.shape[0])
-            ]
-            self.width_pos_i = [
-                nuisance_params[f"width_pos_{i + 1}"] for i in range(dndz.shape[0])
-            ]
-
-            self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_pos_i)
-            self.dndz_with_systematics = shift_dndz_jax(
-                self.dndz_stretched, z, self.dz_pos_i
-            )
-
-        elif dndz_redshift_model == "modes":
-            if dndz_modes is None:
-                raise ValueError(
-                    "dndz_modes must be provided when dndz_redshift_model='modes'."
-                )
-
-            expected_shape = (dndz_modes.shape[0], dndz.shape[0], len(z))
-            if dndz_modes.shape != expected_shape:
-                raise ValueError(
-                    f"dndz_modes must have shape {expected_shape}, "
-                    f"got {dndz_modes.shape}."
-                )
-
-            amplitudes = [
-                nuisance_params[f"dndz_mode_pos_{k + 1}"]
-                for k in range(dndz_modes.shape[0])
-            ]
-
-            self.dndz_with_systematics = modes_dndz_jax(dndz, z, dndz_modes, amplitudes)
-
-        else:
-            raise ValueError(
-                f"Unknown dndz_redshift_model: {dndz_redshift_model!r}. "
-                "Expected 'shift_stretch' or 'modes'."
-            )
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="pos",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
 
         # Backward compatibility
         self.dndz_shifted = self.dndz_with_systematics

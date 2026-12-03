@@ -136,3 +136,74 @@ def modes_dndz_jax(
     normalization = jnp.trapezoid(dndz_out, z, axis=1)
 
     return dndz_out / normalization[:, None]
+
+
+def apply_dndz_systematics(
+    dndz,
+    z,
+    nuisance_params,
+    prefix,
+    model="shift_stretch",
+    modes=None,
+):
+    """Apply redshift distribution systematics to a set of n(z) distributions.
+
+    Supports two models:
+    - ``shift_stretch``: applies redshift shifts and width variations to each
+      tomographic bin.
+    - ``modes``: applies a linear combination of redshift distribution
+      modes, with amplitudes specified by nuisance parameters.
+
+    Args:
+        dndz: Redshift distributions for the tomographic bins, with shape
+            (N_bins, N_z).
+        z: Redshift grid, with shape (N_z,).
+        nuisance_params: Dictionary containing the nuisance parameter values.
+        prefix: Prefix used to identify the relevant nuisance parameters
+            (e.g. ``"pos"``, ``"shear"`` or ``"gw"``).
+        model: Systematics model to apply. Defaults to ``"shift_stretch"``.
+        modes: Redshift distribution modes, with shape (N_modes, N_bins, N_z).
+            Required when ``model="modes"``.
+
+    Returns:
+        The redshift distributions after applying the selected systematics.
+    """
+    if model == "shift_stretch":
+        widths = jnp.array(
+            [nuisance_params[f"width_{prefix}_{i + 1}"] for i in range(dndz.shape[0])]
+        )
+        shifts = jnp.array(
+            [nuisance_params[f"dz_{prefix}_{i + 1}"] for i in range(dndz.shape[0])]
+        )
+
+        dndz_out = stretch_dndz_jax(dndz, z, widths)
+        dndz_out = shift_dndz_jax(dndz_out, z, shifts)
+
+    elif model == "modes":
+        if modes is None:
+            raise ValueError(
+                "The 'modes' argument must be provided when model='modes'."
+            )
+
+        if modes.ndim != 3 or modes.shape[1:] != dndz.shape:
+            raise ValueError(
+                "Expected modes to have shape (N_modes, N_bins, N_z), "
+                f"with N_bins and N_z matching dndz. Got {modes.shape} "
+                f"for dndz shape {dndz.shape}."
+            )
+
+        amplitudes = jnp.array(
+            [
+                nuisance_params[f"dndz_mode_{prefix}_{k + 1}"]
+                for k in range(modes.shape[0])
+            ]
+        )
+        dndz_out = modes_dndz_jax(dndz, z, modes, amplitudes)
+
+    else:
+        raise ValueError(
+            f"Unknown dndz systematics model '{model}'. "
+            "Available models are 'shift_stretch' and 'modes'."
+        )
+
+    return dndz_out

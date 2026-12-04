@@ -1559,11 +1559,11 @@
 
 
 <h1 id="haloabundance-protocol-cluster-observables">HaloAbundance Protocol (Cluster Observables)<a class="headerlink" href="#haloabundance-protocol-cluster-observables" title="Permanent link">&para;</a></h1>
-<p><strong>Protocol Definition</strong>: <code>cloelib.observables.cluster.halo_abundance.halo_abundance.HaloAbundance</code></p>
+<p><strong>Protocol Definition</strong>: <code>cloelib.observables.halos.halo_abundance.halo_abundance.HaloAbundance</code></p>
 <p>HaloAbundance handles the halo mass and the halo bias.</p>
 <h2 id="required-attribute">Required Attribute<a class="headerlink" href="#required-attribute" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong><code>common_halo_properties</code></strong>: Reference to common dark matter halo properties object</li>
+<li><strong><code>halo_model_properties</code></strong>: Reference to common dark matter halo properties object</li>
 </ul>
 <h2 id="required-methods">Required Methods<a class="headerlink" href="#required-methods" title="Permanent link">&para;</a></h2>
 <h2 id="f_sigma_nuz-m"><code>f_sigma_nu(z, M)</code><a class="headerlink" href="#f_sigma_nuz-m" title="Permanent link">&para;</a></h2>
@@ -1593,18 +1593,18 @@
 <h2 id="existing-haloabundance-implementations">Existing HaloAbundance Implementations<a class="headerlink" href="#existing-haloabundance-implementations" title="Permanent link">&para;</a></h2>
 <h3 id="tinkerhaloabundance">TinkerHaloAbundance<a class="headerlink" href="#tinkerhaloabundance" title="Permanent link">&para;</a></h3>
 <p>Tinker et al. 2008 halo mass function and bias.</p>
-<p><strong>Location</strong>: <code>cloelib/observables/clusters/halo_abundance/tinker_halo_abundance.py</code></p>
+<p><strong>Location</strong>: <code>cloelib/observables/halos/halo_abundance/tinker_halo_abundance.py</code></p>
 <p><strong>Example</strong>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.cosmology.camb_cosmology</span><span class="w"> </span><span class="kn">import</span> <span class="n">CAMBBackground</span><span class="p">,</span> <span class="n">CAMBLinearPerturbations</span>
-<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">TinkerHaloAbundance</span>
-<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.common_halo_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommonHaloProperties</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">TinkerHaloAbundance</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_model_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloModelProperties</span>
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>
 <a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
 <a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">bg</span> <span class="o">=</span> <span class="n">CAMBBackground</span><span class="p">(</span><span class="n">H0</span><span class="o">=</span><span class="mf">67.5</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">pert</span> <span class="o">=</span> <span class="n">CAMBLinearPerturbations</span><span class="p">(</span><span class="n">bg</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>
-<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">common_prop</span> <span class="o">=</span> <span class="n">CommonHaloProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">TinkerHaloAbundance</span><span class="p">(</span><span class="n">common_prop</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">halo_prop</span> <span class="o">=</span> <span class="n">HaloModelProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">TinkerHaloAbundance</span><span class="p">(</span><span class="n">halo_prop</span><span class="p">)</span>
 <a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
 <a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="c1"># in Msun</span>
@@ -1614,18 +1614,18 @@
 </code></pre></div>
 <h3 id="castrohaloabundance">CastroHaloAbundance<a class="headerlink" href="#castrohaloabundance" title="Permanent link">&para;</a></h3>
 <p>Castro et al. 2021 halo mass function and bias.</p>
-<p><strong>Location</strong>: <code>cloelib/observables/clusters/halo_abundance/castro_halo_abundance.py</code></p>
+<p><strong>Location</strong>: <code>cloelib/observables/halos/halo_abundance/castro_halo_abundance.py</code></p>
 <p><strong>Example</strong>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.cosmology.camb_cosmology</span><span class="w"> </span><span class="kn">import</span> <span class="n">CAMBBackground</span><span class="p">,</span> <span class="n">CAMBLinearPerturbations</span>
-<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">CastroHaloAbundance</span>
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.common_halo_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommonHaloProperties</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">CastroHaloAbundance</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_model_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloModelProperties</span>
 <a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">bg</span> <span class="o">=</span> <span class="n">CAMBBackground</span><span class="p">(</span><span class="n">H0</span><span class="o">=</span><span class="mf">67.5</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">pert</span> <span class="o">=</span> <span class="n">CAMBLinearPerturbations</span><span class="p">(</span><span class="n">bg</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">common_prop</span> <span class="o">=</span> <span class="n">CommonHaloProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">CastroHaloAbundance</span><span class="p">(</span><span class="n">common_prop</span><span class="p">)</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">halo_prop</span> <span class="o">=</span> <span class="n">HaloModelProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">CastroHaloAbundance</span><span class="p">(</span><span class="n">halo_prop</span><span class="p">)</span>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="c1"># in Msun</span>
@@ -1636,15 +1636,15 @@
 <h2 id="adding-your-own-haloabundance">Adding Your Own HaloAbundance<a class="headerlink" href="#adding-your-own-haloabundance" title="Permanent link">&para;</a></h2>
 <p>To add a new HaloAbundance implementation, follow these steps.</p>
 <h3 id="step-1-create-your-class">Step 1: Create Your Class<a class="headerlink" href="#step-1-create-your-class" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># cloelib/observables/clusters/halo_abundance/my_halo_abundance.py</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="c1"># cloelib/observables/halos/halo_abundance/my_halo_abundance.py</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">.halo_abundance_base</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloAbundanceBase</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="k">class</span><span class="w"> </span><span class="nc">MyHaloAbundance</span><span class="p">(</span><span class="n">HaloAbundanceBase</span><span class="p">):</span>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">    </span><span class="sd">"""My implementation for halo mass abundance models."""</span>
-<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">common_halo_properties</span><span class="p">:</span> <span class="n">CommonHaloProperties</span><span class="p">):</span>
-<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        <span class="n">HaloAbundanceBase</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">common_halo_properties</span><span class="p">)</span>
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">halo_model_properties</span><span class="p">:</span> <span class="n">HaloModelProperties</span><span class="p">):</span>
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        <span class="n">HaloAbundanceBase</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">halo_model_properties</span><span class="p">)</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>
 <a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>    <span class="k">def</span><span class="w"> </span><span class="nf">f_sigma_nu</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">M</span><span class="p">):</span>
 <a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">        </span><span class="sa">r</span><span class="sd">"""</span>
@@ -1688,10 +1688,10 @@
 </code></pre></div>
 <h3 id="step-2-handle-different-initialization-styles">Step 2: Handle Different Initialization Styles<a class="headerlink" href="#step-2-handle-different-initialization-styles" title="Permanent link">&para;</a></h3>
 <p>As HaloAbundance is an child class of HaloAbundanceBase,
-is also needs <code>CommonHaloProperties</code> for initialization,
+is also needs <code>HaloModelProperties</code> for initialization,
 but it can also have extra arguments:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">common_halo_properties</span><span class="p">:</span> <span class="n">CommonHaloProperties</span><span class="p">,</span> <span class="n">args</span><span class="p">):</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">HaloAbundanceBase</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">common_halo_properties</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">halo_model_properties</span><span class="p">:</span> <span class="n">HaloModelProperties</span><span class="p">,</span> <span class="n">args</span><span class="p">):</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">HaloAbundanceBase</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">halo_model_properties</span><span class="p">)</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="c1"># do something with args</span>
 <a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>    <span class="o">...</span>
 </code></pre></div>
@@ -1701,7 +1701,7 @@ but it can also have extra arguments:</p>
 does not have to be defined in your class.</p>
 </blockquote>
 <h3 id="step-3-add-to-package">Step 3: Add to Package<a class="headerlink" href="#step-3-add-to-package" title="Permanent link">&para;</a></h3>
-<p>Update <code>cloelib/observables/clusters/halo_abundance/__init__.py</code>:</p>
+<p>Update <code>cloelib/observables/halos/halo_abundance/__init__.py</code>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.cluster.halo_abundance.my_halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyHaloAbundance</span>
 <a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
 <a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1715,15 +1715,15 @@ does not have to be defined in your class.</p>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">numpy.testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">assert_allclose</span>
 <a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>
 <a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.cosmology.camb_cosmology</span><span class="w"> </span><span class="kn">import</span> <span class="n">CAMBBackground</span><span class="p">,</span> <span class="n">CAMBLinearPerturbations</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyHaloAbundance</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.clusters.common_halo_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommonHaloProperties</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_abundance</span><span class="w"> </span><span class="kn">import</span> <span class="n">MyHaloAbundance</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.halos.halo_model_properties</span><span class="w"> </span><span class="kn">import</span> <span class="n">HaloModelProperties</span>
 <a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
 <a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="k">def</span><span class="w"> </span><span class="nf">test_my_halo_abundance</span><span class="p">():</span>
 <a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">bg</span> <span class="o">=</span> <span class="n">CAMBBackground</span><span class="p">(</span><span class="n">H0</span><span class="o">=</span><span class="mf">67.5</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
 <a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="n">pert</span> <span class="o">=</span> <span class="n">CAMBLinearPerturbations</span><span class="p">(</span><span class="n">bg</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mi">100</span><span class="p">))</span>
 <a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>
-<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="n">common_prop</span> <span class="o">=</span> <span class="n">CommonHaloProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
-<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>    <span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">MyHaloAbundance</span><span class="p">(</span><span class="n">common_prop</span><span class="p">)</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="n">halo_prop</span> <span class="o">=</span> <span class="n">HaloModelProperties</span><span class="p">(</span><span class="n">perturbations</span><span class="p">)</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>    <span class="n">halo_abundance</span> <span class="o">=</span> <span class="n">MyHaloAbundance</span><span class="p">(</span><span class="n">halo_prop</span><span class="p">)</span>
 <a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>
 <a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>    <span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
 <a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>    <span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">logspace</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span> <span class="c1"># in Msun</span>

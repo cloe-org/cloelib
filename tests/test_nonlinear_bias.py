@@ -390,6 +390,26 @@ def test_pk_terms_against_ia_ignores_higher_order_bias(cosmo_setup):
     )
 
 
+def test_pk_terms_share_memoized_spectra(cosmo_setup):
+    """Each spectrum is one array per bank, shared by every term and pairing
+    that uses it, so the generalized engine interpolates it only once."""
+    perturbations, z = cosmo_setup
+    pos_tracer = _nlbias_tracer(
+        perturbations, _dndz(1, z), z, _StubNLBiasLoopComputer()
+    )
+    bias = pos_tracer.bias
+    ks = np.logspace(-3, 1, 20)
+    pert_zs = perturbations.z
+    bank = SpectraBank(perturbations.matter_power_spectrum(pert_zs, ks), ks, pert_zs)
+
+    gg = bias.get_pk_terms(bias, z, bank)
+    gm = bias.get_pk_terms(pos_tracer.magnification, z, bank)
+
+    # P_dd, Pd1d2, Pd2d2, Pd1s2, Pd2s2, Ps2s2, sig3nl, k^2 P_dd
+    assert len({id(t.pk) for t in gg}) == 8
+    assert {id(t.pk) for t in gm} <= {id(t.pk) for t in gg}
+
+
 def test_generalized_cl_finite_and_correctly_shaped(cosmo_setup):
     """End-to-end: PositionsTracer(galaxy_bias_model="nonlinear") x itself
     (POS-POS, with genuinely different per-bin biases) and x a plain

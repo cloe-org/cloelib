@@ -199,6 +199,97 @@ tracer = PositionsTracer(
 window = tracer.get_window(z)
 ```
 
+## Redshift Distribution Systematics
+
+Both `ShearTracer` and `PositionsTracer` support two models for
+redshift-distribution systematics, selected through the keyword-only
+argument `dndz_redshift_model`.
+
+### Shift-and-stretch model (default)
+
+The default model, `dndz_redshift_model="shift_stretch"`, applies
+a per-bin redshift shift and width variation to the input redshift
+distributions. This reproduces the original behaviour.
+
+The nuisance parameters are defined independently for each tomographic bin:
+
+- `dz_shear_{i}` and `width_shear_{i}` for `ShearTracer`.
+- `dz_pos_{i}` and `width_pos_{i}` for `PositionsTracer`.
+
+The bin index `i` is 1-indexed.
+
+### Redshift-mode model
+
+Alternatively, set `dndz_redshift_model="modes"` to model redshift
+uncertainties using a linear combination of fixed redshift-distribution
+modes.
+
+The modes are passed through the `dndz_modes` argument, which must have
+shape `(n_modes, n_bins, n_z)`, where `n_modes` is the number of modes,
+`n_bins` the number of tomographic bins, and `n_z` the number of redshift
+samples.
+
+The perturbed distribution is constructed as
+
+$$
+n_i^{\mathrm{pert}}(z) =
+n_i(z) + \sum_{k=1}^{N_{\mathrm{modes}}}
+a_k\,m_{k,i}(z),
+$$
+
+where $m_{k,i}(z)$ is the $k$-th mode for bin $i$ and $a_k$ its
+corresponding nuisance amplitude. Negative values are clipped to zero,
+and each tomographic bin is subsequently renormalized.
+
+The nuisance parameters are named:
+
+- `dndz_mode_shear_{k}` for `ShearTracer`.
+- `dndz_mode_pos_{k}` for `PositionsTracer`.
+
+The mode index `k` is 1-indexed. For example, two modes require
+`dndz_mode_shear_1` and `dndz_mode_shear_2` for shear, or
+`dndz_mode_pos_1` and `dndz_mode_pos_2` for positions.
+
+The modes are fixed inputs, while their amplitudes are nuisance parameters
+that can be varied during parameter inference.
+
+**Example**:
+
+```python
+# Two redshift modes for two tomographic bins
+# Each mode has shape (n_bins, n_z)
+mode_1 = np.zeros_like(dndz_bins)
+mode_2 = np.zeros_like(dndz_bins)
+
+mode_1[0] = ...  # First mode in the first bin
+mode_2[1] = ...  # Second mode in the second bin
+
+dndz_modes = np.stack([mode_1, mode_2])
+
+nuisance = {
+    "multiplicative_bias_1": 0.0,
+    "multiplicative_bias_2": 0.0,
+    "dndz_mode_shear_1": 0.0,
+    "dndz_mode_shear_2": 0.0,
+    "AIA": 1.0,
+    "CIA": 0.0164,
+    "EtaIA": -0.41,
+}
+
+tracer = ShearTracer(
+    perturbations=pert,
+    dndz=dndz_bins,
+    z=z,
+    nuisance_params=nuisance,
+    dndz_redshift_model="modes",
+    dndz_modes=dndz_modes,
+)
+```
+
+When all mode amplitudes are zero, the fiducial redshift distributions
+are recovered, provided they are normalized. The default
+`shift_stretch` model does not require `dndz_modes`.
+
 ### CMBLensingTracer
 
 For CMB weak gravitational lensing (convergence) measurements.

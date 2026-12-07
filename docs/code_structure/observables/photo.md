@@ -220,9 +220,9 @@ The bin index `i` is 1-indexed.
 
 ### Redshift-mode model
 
-Alternatively, set `dndz_redshift_model="modes"` to model redshift
-uncertainties using a linear combination of fixed redshift-distribution
-modes.
+Alternatively, set `dndz_redshift_model="modes"` to model redshift uncertainties
+using a linear combination of fixed redshift-distribution modes. This model
+was developed for DESY6 (Bernstein et al. 2025, arXiv:2506.00758).
 
 The modes are passed through the `dndz_modes` argument, which must have
 shape `(n_modes, n_bins, n_z)`, where `n_modes` is the number of modes,

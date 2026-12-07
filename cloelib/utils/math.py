@@ -267,33 +267,25 @@ def safe_sqrt(x):
     return jnp.where(positive, jnp.sqrt(jnp.where(positive, x, 1.0)), 0.0)
 
 
-def tophat_window(kr):
+def tophat_window(kr) -> np.ndarray:
     r"""Compute top-hat window.
 
-    Parameters
-    ----------
-    kr: numpy.ndarray
-           Wavenumber times radius.
+    Parameters:
+        kr (numpy.ndarray): Wavenumber times radius.
 
-    Returns
-    -------
-    numpy.ndarray
-        Top-hat window function
+    Returns:
+        (numpy.ndarray) :  Top-hat window function
     """
     return 3.0 * (np.sin(kr) - kr * np.cos(kr)) / kr**3.0
 
 
-def tophat_window_derivative(kr):
+def tophat_window_derivative(kr) -> np.ndarray:
     r"""Compute derivative of the top-hat window.
 
-    Parameters
-    ----------
-    kr: numpy.ndarray
-           Wavenumber times radius.
+    Parameters:
+        kr (numpy.ndarray): Wavenumber times radius.
 
-    Returns
-    -------
-    numpy.ndarray
-        Derivative of top-hat window function
+    Returns:
+        (numpy.ndarray) :  Derivative of top-hat window function
     """
     return 3.0 * (np.sin(kr) * (kr**2.0 - 3.0) + 3.0 * kr * np.cos(kr)) / kr**4.0

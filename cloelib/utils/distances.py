@@ -5,29 +5,25 @@ import numpy as np
 from cloelib.utils import constants
 
 
-def convert_distance(distance, units_in, units_out, angular_diameter_distance=None):
+
+def convert_distance(
+    distance, units_in, units_out, angular_diameter_distance=None
+) -> np.ndarray:
     r"""Convert distances
 
-    Parameters
-    ----------
-    distance: np.ndarray
-        Input projected distances
-    units_in: str
-        Unit for the input projected distance. Accepted values are:
-        "Mpc/h", "radians", "degrees", "arcmin", "arcsec".
-    units_out: str
-        Unit for the output projected distance. Accepted values are:
-        "Mpc/h", "radians", "degrees", "arcmin", "arcsec".
-    angular_diameter_distance: float, np.ndarray
-        Angular diameter distance (units: Mpc/h) to be used for converting
-        between angular and physical units. If array, it
-        should be in the shape (z.size, 1).
+    Parameters:
+        distance (np.ndarray): Input projected distances
+        units_in (str): Unit for the input projected distance.
+            Accepted values are: "Mpc/h", "radians", "degrees", "arcmin", "arcsec".
+        units_out (str): Unit for the output projected distance.
+            Accepted values are: "Mpc/h", "radians", "degrees", "arcmin", "arcsec".
+        angular_diameter_distance (float, np.ndarray):
+            Angular diameter distance (units (Mpc/h) to be used for converting)
+                between angular and physical units. If array, it should be in the shape (z.size, 1).
 
-    Returns
-    -------
-    np.ndarray
-        Distance in output units. If z is array and physical to
-        angular conversion used, output shape is (z.size, distance.size).
+    Returns:
+        (np.ndarray) :  Distance in output units.
+            If z is array and physical to angular conversion used, output shape is (z.size, distance.size).
     """
     ang_to_rad = {
         "radians": 1,
@@ -58,21 +54,15 @@ def convert_distance(distance, units_in, units_out, angular_diameter_distance=No
     return out
 
 
-def isotropic_volume_distance(z, da, hz):
+def isotropic_volume_distance(z, da, hz) -> np.ndarray:
     """Compute isotropic volume distance
 
-    Parameters
-    ----------
-    z : np.ndarray
-        redshift
-    da : np.ndarray
-        Angular diameter distance
-    hz : np.ndarray
-        Hubble parameter as a function of redshift.
+    Parameters:
+        z (np.ndarray): redshift
+        da (np.ndarray): Angular diameter distance
+        hz (np.ndarray): Hubble parameter as a function of redshift.
 
-    Returns
-    -------
-    np.ndarray
+    Returns: (np.ndarray) :
         Isotropic volume distance
     """
     return ((1 + z) ** 2 * da**2 * constants.SPEED_OF_LIGHT * z / hz) ** (1 / 3.0)

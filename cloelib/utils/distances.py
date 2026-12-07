@@ -5,7 +5,6 @@ import numpy as np
 from cloelib.utils import constants
 
 
-
 def convert_distance(
     distance, units_in, units_out, angular_diameter_distance=None
 ) -> np.ndarray:

@@ -17,7 +17,7 @@ from cloelib.cosmology.cosmology import (
 
 try:
     from hiclassy import HiClass
-except ImportError as error:
+except ImportError as error:  # pragma: no cover
     raise ImportError("hiclassy could not be imported.") from error
 
 

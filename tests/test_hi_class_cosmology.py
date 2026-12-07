@@ -655,3 +655,9 @@ def test_nl_matter_power_spectrum_cb_with_neutrinos(
         assert np.isclose(pk_cb[i, j], pk_direct, rtol=1e-12, atol=1e-15), (
             f"Mismatch at z={z_test}, k={k_test}"
         )
+
+
+def test_hi_class_background_get_background(hi_class_background_instance):
+    background = hi_class_background_instance.get_background()
+    assert isinstance(background, dict)
+    assert background

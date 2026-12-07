@@ -17,7 +17,7 @@ from cloelib.cosmology.cosmology import (
 
 try:
     from classy import Class
-except ImportError as error:
+except ImportError as error:  # pragma: no cover
     raise ImportError("classy could not be imported.") from error
 
 

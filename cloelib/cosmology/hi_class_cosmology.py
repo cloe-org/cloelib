@@ -16,7 +16,7 @@ from cloelib.cosmology.cosmology import (
 )
 
 try:
-    from hiclassy import HiClass  # type: ignore
+    from hiclassy import HiClass
 except ImportError as error:
     raise ImportError("hiclassy could not be imported.") from error
 
@@ -42,6 +42,27 @@ class hi_classBackground(_ClassFamilyBackground):
         params_smg: Optional[dict[str, Any]] = None,
         **kwargs,
     ) -> None:
+        """
+        Initialize the hi_classBackground instance with cosmological parameters.
+
+        Args:
+            H0 (float): Hubble parameter at z=0 in km/s/Mpc.
+            Omega_b0 (float): Baryonic matter density parameter.
+            Omega_cdm0 (float): Cold dark matter density parameter.
+            Omega_k0 (float): Curvature density parameter.
+            As (float): Scalar amplitude of primordial fluctuations.
+            ns (float): Scalar spectral index.
+            alpha_s (float): Running of the scalar spectral index (d ns / d ln k).
+            mnu (Union[float, Sequence[float], np.ndarray]): Total neutrino mass in eV.
+                Can be a single float for degenerate masses, an array (or a sequence of floats) for individual species.
+            w0 (float): Equation of state parameter for dark energy.
+            wa (float): Time evolution of the equation of state.
+            gamma_MG (float): Modified gravity growth parameter (not directly used in hi_class, but kept for protocol compliance).
+            N_mnu (int): Number of massive neutrino species.
+            N_ur (Optional[float]): Effective number of ultra-relativistic species.
+                If not provided, it will be inferred from N_mnu such that N_eff = 3.044.
+            params_smg (Optional[dict]): Modified gravity parameters, or other extra parameters not passed by default.
+        """
         params_smg = {} if params_smg is None else dict(params_smg)
         common_keys = {
             "H0",
@@ -59,6 +80,8 @@ class hi_classBackground(_ClassFamilyBackground):
             "N_ur",
             "m_ncdm",
         }
+        if N_mnu == 0:
+            common_keys.discard("m_ncdm")
         overlap = set(params_smg) & common_keys
         if overlap:
             names = ", ".join(sorted(overlap))
@@ -110,6 +133,7 @@ class hi_classLinearPerturbations(_ClassFamilyPerturbations):
     cb_cross_prescription = CB_CROSS_CORRELATED
 
     def __init__(self, background: Background, redshifts: np.ndarray):
+        """Initialize the hi_classLinearPerturbation instance."""
         self._initialize(
             background,
             redshifts,
@@ -136,6 +160,16 @@ class hi_classNonLinearPerturbations(_ClassFamilyPerturbations):
         redshifts: np.ndarray,
         nonlinear_model: Optional[str] = None,
     ) -> None:
+        """Initialize the hi_classNonLinearPerturbation instance.
+
+        Args:
+            background: Background cosmology object.
+            linearperturbations: Linear perturbations object (hi_class computes the nonlinear
+                corrections internally). Only needed for the cb x matter cross spectrum,
+                e.g. `hi_classLinearPerturbations` on the same background.
+            redshifts (np.ndarray): Array of redshifts for the calculations.
+            nonlinear_model (Optional[str]): The nonlinear model to use. Defaults to None (no nonlinear).
+        """
         self._initialize(
             background,
             redshifts,

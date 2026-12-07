@@ -16,7 +16,7 @@ from cloelib.cosmology.cosmology import (
 )
 
 try:
-    from classy import Class  # type: ignore
+    from classy import Class
 except ImportError as error:
     raise ImportError("classy could not be imported.") from error
 
@@ -41,6 +41,26 @@ class CLASSBackground(_ClassFamilyBackground):
         alpha_s: float = 0.0,
         **kwargs,
     ) -> None:
+        """
+        Initialize the CLASSBackground instance with cosmological parameters.
+
+        Args:
+            H0 (float): Hubble parameter at z=0 in km/s/Mpc.
+            Omega_b0 (float): Baryonic matter density parameter.
+            Omega_cdm0 (float): Cold dark matter density parameter.
+            Omega_k0 (float): Curvature density parameter.
+            As (float): Scalar amplitude of primordial fluctuations.
+            ns (float): Scalar spectral index.
+            alpha_s (float): Running of the scalar spectral index (d ns / d ln k).
+            mnu (Union[float, Sequence[float], np.ndarray]): Total neutrino mass in eV.
+                Can be a single float for degenerate masses, an array (or a sequence of floats) for individual species.
+            w0 (float): Equation of state parameter for dark energy.
+            wa (float): Time evolution of the equation of state.
+            gamma_MG (float): Modified gravity growth parameter (not directly used in CLASS, but kept for protocol compliance).
+            N_mnu (int): Number of massive neutrino species.
+            N_ur (Optional[float]): Effective number of ultra-relativistic species.
+                If not provided, it will be inferred from N_mnu such that N_eff = 3.044.
+        """
         self._initialize(
             H0=H0,
             Omega_b0=Omega_b0,
@@ -66,6 +86,7 @@ class CLASSLinearPerturbations(_ClassFamilyPerturbations):
     cb_cross_prescription = CB_CROSS_CORRELATED
 
     def __init__(self, background: Background, redshifts: np.ndarray):
+        """Initialize the CLASSLinearPerturbation instance."""
         self._initialize(
             background,
             redshifts,
@@ -94,6 +115,26 @@ class CLASSNonLinearPerturbations(_ClassFamilyPerturbations):
         hmcode_version: Optional[str] = None,
         log10TAGN: Optional[float] = None,
     ) -> None:
+        """Initialize the CLASSNonLinearPerturbation instance.
+
+        Args:
+            background: Background cosmology object.
+            linearperturbations: Linear perturbations object (CLASS computes the nonlinear
+                corrections internally). Only needed for the cb x matter cross spectrum,
+                e.g. `CLASSLinearPerturbations` on the same background.
+            redshifts (np.ndarray): Array of redshifts for the calculations.
+            nonlinear_model (Optional[str]): The nonlinear model to use. Defaults to None
+                (no nonlinear), or "hmcode" if `log10TAGN` is given.
+            hmcode_version (Optional[str]): The HMcode version to use. Defaults to None,
+                or "2020_baryonic_feedback" if `log10TAGN` is given.
+            log10TAGN (Optional[float]): HMcode2020 baryonic feedback parameter
+                log10(T_AGN/K), passed to CLASS as `log10T_heat_hmcode`. Defaults to None
+                (no baryonic feedback, or the CLASS default for "2020_baryonic_feedback").
+
+        Raises:
+            ValueError: If `log10TAGN` is given with a nonlinear model or HMcode version
+                that ignores it.
+        """
         if log10TAGN is not None:
             if nonlinear_model is None:
                 nonlinear_model = "hmcode"

@@ -250,7 +250,6 @@ class _ClassFamilyPerturbations:
         self.interface_args = {self._parameter_key: self._class_family_params}
         self.results = self._new_solver(self._class_family_params)
         self.k = np.logspace(np.log10(1e-4), np.log10(self.kmax), 100)
-        self._linear_results: Any = None
 
     def _new_solver(self, parameters: dict[str, Any]) -> Any:
         solver = self._solver_factory()
@@ -291,26 +290,11 @@ class _ClassFamilyPerturbations:
             return self.matter_power_spectrum(zs, ks)
         return np.array([[self.results.pk_cb(k, z) for k in ks] for z in zs])
 
-    def _linear_solver(self) -> Any:
-        if self._linear_results is None:
-            parameters = copy.deepcopy(self._class_family_params)
-            parameters["non linear"] = "none"
-            for name in (
-                "nonlinear_min_k_max",
-                "hmcode_tol_sigma",
-                "hmcode_version",
-                "log10T_heat_hmcode",
-            ):
-                parameters.pop(name, None)
-            self._linear_results = self._new_solver(parameters)
-        return self._linear_results
-
     def growth_factor(self, zs: np.ndarray, ks: np.ndarray) -> np.ndarray:
-        """Return linear growth, including for nonlinear perturbation objects."""
-        linear_results = self._linear_solver()
+        """Return the growth factor D(z, k) = sqrt(P(z, k) / P(0, k))."""
         return np.sqrt(
-            np.array([[linear_results.pk(k, z) for k in ks] for z in zs])
-            / np.array([[linear_results.pk(k, 0.0) for k in ks] for _ in zs])
+            self.matter_power_spectrum(zs, ks)
+            / self.matter_power_spectrum(np.zeros_like(zs), ks)
         )
 
     def growth_rate(

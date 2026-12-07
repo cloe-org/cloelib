@@ -34,6 +34,7 @@ def tracer_setup():
         hubble_parameter=lambda zz: 70.0 * (1.0 + np.asarray(zz)),
         Omega_m=lambda zz: 0.3 + 0.1 * np.asarray(zz),
         comoving_distance=lambda zz: 3000.0 * np.asarray(zz),
+        Omega_k0=0,
     )
 
     def growth_factor(zs, ks):

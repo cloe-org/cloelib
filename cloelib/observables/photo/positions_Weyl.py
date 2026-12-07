@@ -9,6 +9,7 @@ from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.cosmology.cosmology import Perturbations
 from cloelib.observables.photo.positions import PositionsTracer, get_photo_rsd
 from cloelib.observables.photo.shear import ShearTracer
+from cloelib.auxiliary.geometry import transverse_distance
 
 # General imports
 import jax.numpy as np
@@ -99,7 +100,8 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         # S_i(z) = H(z) f(z) n_i(z) / c
         growth_factor = self.growth_since_zini(self.z)
         S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted * growth_factor
-        return get_photo_rsd(ells, chi, S)
+        Ok, H0 = self.background.Omega_k0, self.background.H0
+        return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 
     def get_window_magnification(self, z):
         """Weyl GC magnification: multiply by growth_factor (normalized to z_ini) once."""
@@ -113,7 +115,11 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
             * (self.background.H0 / c_0) ** 2
             * Omega_m0
             * (1 + z)
-            * self.background.comoving_distance(z)
+            * transverse_distance(
+                self.background.comoving_distance(z),
+                self.background.Omega_k0,
+                self.background.H0,
+            )
         )
         efficiency = self.get_magnification_efficiency(z)  # inherited from parent
         return (
@@ -217,7 +223,8 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         # S_i(z) = H(z) f(z) n_i(z) / c
         growth_factor = self.growth_since_zini(self.z)
         S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted * growth_factor**2
-        return get_photo_rsd(ells, chi, S)
+        Ok, H0 = self.background.Omega_k0, self.background.H0
+        return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 
     def get_window_magnification(self, z):
         """Override magnification window: include growth factor squared (Weyl-specific)."""
@@ -232,7 +239,11 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
             * (self.background.H0 / c_0) ** 2
             * Omega_m0
             * (1 + z)
-            * self.background.comoving_distance(z)
+            * transverse_distance(
+                self.background.comoving_distance(z),
+                self.background.Omega_k0,
+                self.background.H0,
+            )
         )
         efficiency = self.get_magnification_efficiency(z)  # inherited from parent
         return (

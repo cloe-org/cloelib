@@ -1,11 +1,11 @@
 """Interface of Legendre Multipoles with PyBird."""
 
 # cloelib imports
-from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.cosmology import Background, Perturbations
 
 # General imports
 import warnings
-from typing import Optional, Protocol
+from typing import Optional, Protocol, Union, cast
 
 import numpy as np
 from scipy.interpolate import make_interp_spline
@@ -49,7 +49,7 @@ except (ImportError, AttributeError, TypeError) as e:
 class PyBirdLinearPerturbations(Perturbations, Protocol):
     """The `Perturbations` interface plus the extras `PyBirdSpectroPower` uses.
 
-    `.z` and the `hubble_units`/`k_hunit` keywords of `matter_power_spectrum`
+    `.z` and the `hubble_units`/`k_hunit` keywords of `matter_power_spectrum_cb`
     are not part of `Perturbations` (not every backend provides them), but the
     Boltzmann-code backends PyBird is used with (CAMB, CLASS and variants) do.
     """
@@ -63,6 +63,12 @@ class PyBirdLinearPerturbations(Perturbations, Protocol):
         self, zs, ks, hubble_units: bool = False, k_hunit: bool = False
     ) -> np.ndarray:
         """Linear total-matter power spectrum."""
+        ...
+
+    def matter_power_spectrum_cb(
+        self, zs, ks, hubble_units: bool = False, k_hunit: bool = False
+    ) -> np.ndarray:
+        """Linear cdm+baryon power spectrum."""
         ...
 
 
@@ -87,7 +93,7 @@ class PyBirdSpectroPower:
 
     def __init__(
         self,
-        linear_perturbations: PyBirdLinearPerturbations,
+        linear_perturbations: Union[PyBirdLinearPerturbations, Background],
         nuisance_parameters: dict,
         redshift: float,
         mg_settings: Optional[dict] = None,
@@ -95,8 +101,10 @@ class PyBirdSpectroPower:
         r"""Class constructor.
 
         Args:
-          linear_perturbations (PyBirdLinearPerturbations): Perturbations object containing cosmology, linear power spectrum,
-            redshift and growth functions
+          linear_perturbations (Union[PyBirdLinearPerturbations, Background]): Perturbations object containing
+            cosmology, linear power spectrum, redshift and growth functions. With ``mg_settings``, a Background
+            object is enough: PyBird then computes the linear power spectrum itself with CLASS, and passing
+            the Background avoids running the Boltzmann solver twice.
           nuisance_parameters (dict): Dictionary containing bias and counterterm parameters
           redshift (float): single redshift in which to evaluate PyBird
           mg_settings (dict): Optional beyond-LCDM model, passed as-is to PyBird: ``"mg_model"`` (PyBird model
@@ -105,27 +113,29 @@ class PyBirdSpectroPower:
             growth with CLASS and exact time dependence, instead of taking them from ``linear_perturbations``.
         """
         self.linear_perturbations = linear_perturbations
-        self.background = linear_perturbations.background
+        # Beyond LCDM a Background can be passed directly (PyBird runs CLASS itself)
+        self.background = cast(
+            Background,
+            getattr(linear_perturbations, "background", linear_perturbations),
+        )
         self.parameters = nuisance_parameters
         self.mg_settings = mg_settings
 
         assert np.asarray(redshift).size == 1, "Only a single redshift can be passed."
-        assert redshift in linear_perturbations.z, (
-            "Redshift requested for PyBird not previously computed with linear theory code"
-        )
         self.redshift = redshift
         z = self.redshift
         h = self.background.h
 
         if mg_settings is None:
+            lin = cast(PyBirdLinearPerturbations, linear_perturbations)
+            assert redshift in lin.z, (
+                "Redshift requested for PyBird not previously computed with linear theory code"
+            )
             _set_correlator(PYBIRD_CONFIG)
             kk = np.geomspace(1.0e-4, 2.0, 512)
-            plin = self.linear_perturbations.matter_power_spectrum(
-                z, kk, hubble_units=True, k_hunit=True
-            )
-            f = self.linear_perturbations.growth_rate()[
-                self.linear_perturbations.z == z
-            ][0]
+            # Galaxies trace cdm+baryons, not total matter (as in PBJ and COMET)
+            plin = lin.matter_power_spectrum_cb(z, kk, hubble_units=True, k_hunit=True)
+            f = lin.growth_rate()[lin.z == z][0]
             # No growth factor: with_time=True, PyBird takes P_lin at z directly
             N.compute({"kk": kk, "pk_lin": plin, "z": z, "f": f})
         else:
@@ -146,7 +156,7 @@ class PyBirdSpectroPower:
         for c in ["ct"]:
             nuisance_parameters_pybird[c] *= -(
                 h**4
-            )  # [Mpc]^4 -> [Mpc/h]^4 + sign sitch to match PBJ convention
+            )  # [Mpc]^4 -> [Mpc/h]^4 + sign switch to match PBJ convention
 
         pkl = N.get(
             nuisance_parameters_pybird
@@ -168,7 +178,7 @@ class PyBirdSpectroPower:
             if c in ["ct"]:
                 pkl_term[i] *= -(
                     h**4
-                )  # [Mpc]^4 -> [Mpc/h]^4 + sign sitch to match PBJ convention
+                )  # [Mpc]^4 -> [Mpc/h]^4 + sign switch to match PBJ convention
 
         self.ipkl_term = make_interp_spline(
             k_ * h, pkl_term / h**3, k=3, axis=-1

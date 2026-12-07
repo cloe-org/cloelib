@@ -112,8 +112,8 @@ P_k_mu = spectro.Pk2d_rsd(k, mu)
 
 One-loop EFTofLSS power spectrum with IR resummation from
 [PyBird](https://github.com/pierrexyz/pybird), in the same bias and
-counterterm basis as PBJ. In $\Lambda$CDM, PyBird takes the linear power
-spectrum from the `LinearPerturbation` backend; for beyond-$\Lambda$CDM
+counterterm basis as PBJ. In $\Lambda$CDM, PyBird takes the linear cdm+baryon
+power spectrum from the `LinearPerturbation` backend; for beyond-$\Lambda$CDM
 models (`mg_settings`), it computes the linear power spectrum and growth
 itself with CLASS.
 
@@ -138,7 +138,7 @@ spectro = PyBirdSpectroPower(linear_perturbations, RSD_parameters, redshift=1.0)
 
 # Beyond LCDM: "mg_model" and its PyBird options, passed as-is to PyBird
 spectro_ndgp = PyBirdSpectroPower(
-    linear_perturbations,
+    bg,
     RSD_parameters,
     redshift=1.0,
     mg_settings={"mg_model": "nDGP", "logOmegarc": -1.0},

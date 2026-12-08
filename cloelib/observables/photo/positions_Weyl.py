@@ -86,7 +86,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         def per_bin_case():
             window = (
                 self.bias_array[: self.n_z_bins, None]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / c_0
                 / self.sigma8_ini
@@ -99,7 +99,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         """Weyl GC RSD window: multiply by growth_factor (normalized to z_ini) once."""
         # S_i(z) = H(z) f(z) n_i(z) / c
         growth_factor = self.growth_since_zini(self.z)
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted * growth_factor
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics * growth_factor
         Ok, H0 = self.background.Omega_k0, self.background.H0
         return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 
@@ -209,7 +209,7 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
             window = (
                 self.bias_array[: self.n_z_bins, None]
                 * self.Jhat_array[: self.n_z_bins, None]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / (c_0 * Omega_m)
                 / self.sigma8_ini**2
@@ -222,7 +222,11 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         """Weyl GC RSD window: multiply by growth_factor (normalized to z_ini) once."""
         # S_i(z) = H(z) f(z) n_i(z) / c
         growth_factor = self.growth_since_zini(self.z)
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted * growth_factor**2
+        S = (
+            (H[None, :] * f[None, :] / c_0)
+            * self.dndz_with_systematics
+            * growth_factor**2
+        )
         Ok, H0 = self.background.Omega_k0, self.background.H0
         return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 

@@ -27093,7 +27093,7 @@ does for its per-bin biases.</p>
 
 
 <a href="#cloelib.observables.photo.shear.ShearTracer" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ShearTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(ia_model)">ia_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.contributions.Contribution">Contribution</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(tatt_loop_computer)">tatt_loop_computer</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.TATTLoopComputer">TATTLoopComputer</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ShearTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(ia_model)">ia_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">|</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.contributions.Contribution">Contribution</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(tatt_loop_computer)">tatt_loop_computer</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.TATTLoopComputer">TATTLoopComputer</a></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(dndz_redshift_model)">dndz_redshift_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'shift_stretch'</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer(dndz_modes)">dndz_modes</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -27103,8 +27103,9 @@ does for its per-bin biases.</p>
         <p>Class for the kernel for Cosmic Shear.</p>
 
         <p><code>dndz</code> is expected to have shape <code>(n_bin, len(z))</code> with
-normalized distributions. Per-bin width transformations are applied
-before redshift shifts. <code>z</code> must not contain zero.</p>
+normalized distributions. If <code>dndz_redshift_model="shift_stretch"</code>
+per-bin width transformations are applied before redshift shifts.
+<code>z</code> must not contain zero.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -27187,7 +27188,31 @@ and per-bin <code>nuisance_params[f"log10_Mh_{i+1}"]</code>/
 (see <code>TATTContribution</code>'s docstring). Pass
 <code>PBJTATTLoopComputer(perturbations)</code> for real FAST-PT-computed
 kernels, or any other object with the same <code>.compute(name)</code>
-interface. Passing this with any other <code>ia_model</code> raises <code>ValueError</code>.</p>
+interface. Passing this with any other <code>ia_model</code> raises <code>ValueError</code></p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.ShearTracer(dndz_redshift_model)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_redshift_model</code></b>
+<a href="#cloelib.observables.photo.shear.ShearTracer(dndz_redshift_model)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;shift_stretch&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshift-distribution systematic model.
+<code>"shift_stretch"</code> applies the existing per-bin shifts and widths;
+<code>"modes"</code> applies the supplied redshift modes.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.ShearTracer(dndz_modes)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_modes</code></b>
+<a href="#cloelib.observables.photo.shear.ShearTracer(dndz_modes)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="jax.numpy.ndarray">ndarray</span> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fixed redshift modes, required when
+<code>dndz_redshift_model="modes"</code>. Expected shape is <code>(n_modes, n_bin, len(z))</code>.
+Their amplitudes are read from <code>nuisance_params</code>: <code>dndz_mode_shear_{k+1}</code>.</p>
           </div>
         </li>
     </ul>
@@ -27199,8 +27224,10 @@ interface. Passing this with any other <code>ia_model</code> raises <code>ValueE
               <code><span title="ValueError">ValueError</span></code>
             –
           <div class="doc-md-description">
-            <p>If <code>z</code> contains zero, <code>ia_model</code> is unknown, or the
-TATT loop-computer argument is inconsistent with <code>ia_model</code>.</p>
+            <p>If <code>z</code> contains zero, <code>ia_model</code> is unknown,
+or <code>dndz_redshift_model</code> is unknown, or the
+TATT loop-computer argument is inconsistent with <code>ia_model</code>,
+or the modes are missing or have an invalid shape.</p>
           </div>
         </li>
     </ul>
@@ -27376,7 +27403,7 @@ be omitted otherwise.</p>
 
         <p>Return the NLA intrinsic-alignment kernel on <code>z</code>.</p>
 <p>The per-bin kernel is <code>-H(z)/c * AIA * CIA * Omega_m0 *
-((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_shifted</code>, so <code>AIA</code> is the
+((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_with_systematics</code>, so <code>AIA</code> is the
 amplitude at the pivot redshift <code>z0IA</code> (optional nuisance
 parameter, default 0.62, as in the case of the TATT implementation). If the backend returns a
 scale-dependent growth factor, the second tabulated k column is used;
@@ -27442,7 +27469,7 @@ window path uses :meth:<code>get_lensing_efficiency</code> instead.</p>
     <div class="doc doc-contents ">
 
         <p>Compute the discretized lensing efficiency for every bin.</p>
-<p>The efficiency uses <code>dndz_shifted</code> and the grid distance-ratio
+<p>The efficiency uses <code>dndz_with_systematics</code> and the grid distance-ratio
 factor <code>f_K(chi(z_source) - chi(z_lens)) / f_K(chi(z_source))</code>,
 contracted with cached
 stacked Simpson weights. The supplied redshift grid is used as both
@@ -27466,7 +27493,7 @@ tomographic bin and one column per redshift.</p>
 <ul>
 <li>Assumes <code>z</code> is evenly spaced; spacing is inferred as <code>z[1] - z[0]</code>.</li>
 <li>Uses a precomputed Simpson rule weight matrix (<code>cached_stacked_simpson</code>) for integration.</li>
-<li><code>self.dndz_shifted</code> has shape <code>(n_bin, len(z))</code>.</li>
+<li><code>self.dndz_with_systematics</code> has shape <code>(n_bin, len(z))</code>.</li>
 <li>Efficiency is evaluated using <code>np.einsum</code>.</li>
 </ul>
 
@@ -28391,7 +28418,7 @@ matter, not the (scale-dependent) one of cb.</p>
 
 
 <a href="#cloelib.observables.photo.positions.PositionsTracer" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">PositionsTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(galaxy_bias_model)">galaxy_bias_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(include_rsd)">include_rsd</a></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(nl_bias_loop_computer)">nl_bias_loop_computer</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.NonlinearBiasLoopComputer">NonlinearBiasLoopComputer</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(use_Pcb)">use_Pcb</a></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">PositionsTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(galaxy_bias_model)">galaxy_bias_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(include_rsd)">include_rsd</a></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(nl_bias_loop_computer)">nl_bias_loop_computer</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.NonlinearBiasLoopComputer">NonlinearBiasLoopComputer</a></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(use_Pcb)">use_Pcb</a></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(dndz_redshift_model)">dndz_redshift_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'shift_stretch'</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.positions.PositionsTracer(dndz_modes)">dndz_modes</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -28400,10 +28427,10 @@ matter, not the (scale-dependent) one of cb.</p>
 
         <p>Class to define the kernel for angular (galaxy) clustering.</p>
 
-        <p><code>dndz</code> is expected to have shape <code>(n_bin, len(z))</code>. Per-bin
-width transformations are applied before redshift shifts. The redshift
-grid must not contain zero; the window integrations assume a suitably
-sampled grid.</p>
+        <p><code>dndz</code> is expected to have shape <code>(n_bin, len(z))</code>with
+normalized distributions. If <code>dndz_redshift_model="shift_stretch"</code>
+per-bin width transformations are applied before redshift shifts.
+<code>z</code> must not contain zero; the window integrations assume a suitably sampled grid.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -28496,7 +28523,31 @@ model, or omitting it for nonlinear bias, raises <code>ValueError</code>.</p>
             <p>Keyword-only. A flag indicating whether to use
 the power spectrum of cold dark matter + baryons (no neutrinos).
 Must be a Python <code>bool</code> (raises <code>TypeError</code> otherwise).
-Not supported with <code>galaxy_bias_model="nonlinear"</code> (raises <code>NotImplementedError</code>).</p>
+Not supported with <code>galaxy_bias_model="nonlinear"</code> (raises <code>NotImplementedError</code>)</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.positions.PositionsTracer(dndz_redshift_model)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_redshift_model</code></b>
+<a href="#cloelib.observables.photo.positions.PositionsTracer(dndz_redshift_model)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;shift_stretch&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshift-distribution systematic model.
+<code>"shift_stretch"</code> applies the existing per-bin shifts and widths;
+<code>"modes"</code> applies the supplied redshift modes.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.positions.PositionsTracer(dndz_modes)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_modes</code></b>
+<a href="#cloelib.observables.photo.positions.PositionsTracer(dndz_modes)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="jax.numpy.ndarray">ndarray</span> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fixed redshift modes, required when
+<code>dndz_redshift_model="modes"</code>. Expected shape is <code>(n_modes, n_bin, len(z))</code>.
+Their amplitudes are read from <code>nuisance_params</code>: <code>dndz_mode_pos_{k+1}</code>.</p>
           </div>
         </li>
     </ul>
@@ -28508,8 +28559,10 @@ Not supported with <code>galaxy_bias_model="nonlinear"</code> (raises <code>NotI
               <code><span title="ValueError">ValueError</span></code>
             –
           <div class="doc-md-description">
-            <p>If the redshift grid contains zero or the nonlinear
-loop-computer argument is inconsistent with the bias model.</p>
+            <p>If <code>z</code> contains zero, or
+<code>dndz_redshift_model</code> is unknown, or the nonlinear
+loop-computer argument is inconsistent with the bias model,
+or the modes are missing or have an invalid shape.</p>
           </div>
         </li>
     </ul>
@@ -28624,7 +28677,7 @@ are untouched.</p>
     <div class="doc doc-contents ">
 
         <p>Return the bias-weighted positions kernel at redshifts <code>z</code>.</p>
-<p>For each bin the kernel is <code>b_i(z) * dndz_shifted_i(z) * H(z)/c</code>.
+<p>For each bin the kernel is <code>b_i(z) * dndz_with_systematics_i(z) * H(z)/c</code>.
 The bias is constant per bin for <code>per_bin</code> and redshift-dependent
 for <code>per_bin_int</code> and <code>poly</code>. In nonlinear mode this window is a
 diagnostic using the linear <code>b1</code> component; the full spectrum is
@@ -28703,7 +28756,7 @@ Parameters</li>
 <p>ells : array_like
     Multipoles ell.
 H, f : array_like
-    H(z) and growth rate f(z), sampled on the same z-grid as <code>self.dndz_shifted</code>.
+    H(z) and growth rate f(z), sampled on the same z-grid as <code>self.dndz_with_systematics</code>.
 chi : array_like
     Comoving distance χ(z)=r(z), sampled on the same z-grid.</p>
 <h6 id="cloelib.observables.photo.positions.PositionsTracer.get_window_rsd--returns">Returns<a class="headerlink" href="#cloelib.observables.photo.positions.PositionsTracer.get_window_rsd--returns" title="Permanent link">&para;</a></h6>
@@ -28761,7 +28814,7 @@ for each redshift bin over the evaluation grid.</p>
 <ul>
 <li>Assumes <code>z</code> is evenly spaced; spacing is inferred as <code>z[1] - z[0]</code>.</li>
 <li>Uses a precomputed Simpson rule weight matrix (<code>cached_stacked_simpson</code>) for integration.</li>
-<li><code>self.dndz_shifted</code> has shape <code>(n_bin, len(z))</code>.</li>
+<li><code>self.dndz_with_systematics</code> has shape <code>(n_bin, len(z))</code>.</li>
 <li>Efficiency is evaluated using <code>np.einsum</code>.</li>
 </ul>
 
@@ -30901,7 +30954,7 @@ holds <code>GWWeakLensingTracer</code>.</p>
 
 
 <a href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">GWNumberCountsTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(gw_bias_model)">gw_bias_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">GWNumberCountsTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(gw_bias_model)">gw_bias_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_redshift_model)">dndz_redshift_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'shift_stretch'</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_modes)">dndz_modes</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -30959,7 +31012,38 @@ the GW source bias.</p>
 bin, plus parameters for the selected GW bias model.</p>
           </div>
         </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_redshift_model)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_redshift_model</code></b>
+<a href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_redshift_model)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;shift_stretch&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshift-distribution systematic model.
+<code>"shift_stretch"</code> (default) applies the existing per-bin
+redshift shifts and width variations. <code>"modes"</code> applies a
+linear combination of redshift distribution modes.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_modes)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_modes</code></b>
+<a href="#cloelib.observables.gw.number_counts.GWNumberCountsTracer(dndz_modes)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="jax.numpy.ndarray">ndarray</span> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fixed redshift distribution modes,
+required when <code>dndz_redshift_model="modes"</code>. Expected shape is
+<code>(n_modes, n_bins, n_z)</code>. Their amplitudes are read from
+<code>nuisance_params["dndz_mode_gw_1"]</code>, ...,
+<code>nuisance_params["dndz_mode_gw_{n_modes}"]</code>.</p>
+          </div>
+        </li>
     </ul>
+        <p>Raises:
+  ValueError: If <code>z</code> contains zero, the selected redshift
+    systematics model is unknown, or the modes are missing or have
+    an invalid shape.</p>
 
           
 
@@ -31228,7 +31312,7 @@ holds <code>GWNumberCountsTracer</code>.</p>
 
 
 <a href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">GWWeakLensingTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">)</span>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">GWWeakLensingTracer</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(perturbations)">perturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations">Perturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(z)">z</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_redshift_model)">dndz_redshift_model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'shift_stretch'</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_modes)">dndz_modes</a></span><span class="p">:</span> <span class="n"><span title="jax.numpy.ndarray">ndarray</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -31276,7 +31360,37 @@ compatible background cosmology.</p>
             <p>Redshift-shift and width parameters for every bin.</p>
           </div>
         </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_redshift_model)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_redshift_model</code></b>
+<a href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_redshift_model)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;shift_stretch&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshift-distribution systematic model.
+<code>"shift_stretch"</code> (default) applies the existing per-bin
+redshift shifts and width variations. <code>"modes"</code> applies a
+linear combination of redshift distribution modes.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_modes)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz_modes</code></b>
+<a href="#cloelib.observables.gw.weak_lensing.GWWeakLensingTracer(dndz_modes)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="jax.numpy.ndarray">ndarray</span> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Fixed redshift distribution modes,
+required when <code>dndz_redshift_model="modes"</code>. Expected shape is
+<code>(n_modes, n_bins, n_z)</code>. Their amplitudes are read from
+<code>nuisance_params["dndz_mode_gw_1"]</code>, ...,
+<code>nuisance_params["dndz_mode_gw_{n_modes}"]</code>.</p>
+          </div>
+        </li>
     </ul>
+        <p>Raises:
+  ValueError: If <code>z</code> contains zero, the selected redshift
+    systematics model is unknown, or the modes are missing or have an invalid shape.</p>
 
           
 
@@ -31401,7 +31515,7 @@ for each redshift bin over the evaluation grid.</p>
 <ul>
 <li>Assumes <code>z</code> is evenly spaced; spacing is inferred as <code>z[1] - z[0]</code>.</li>
 <li>Uses a precomputed Simpson rule weight matrix (<code>cached_stacked_simpson</code>) for integration.</li>
-<li><code>self.dndz_shifted</code> is expected to have shape (N_bins, len(z)) and be normalized.</li>
+<li><code>self.dndz_with_systematics</code> is expected to have shape (N_bins, len(z)) and be normalized.</li>
 <li>Efficiency is evaluated using <code>np.einsum</code>.</li>
 </ul>
 
@@ -40775,6 +40889,138 @@ width : Union[jnp.ndarray, np.ndarray]
 <li><code>dndz</code> is being normalized <em>by this function</em> .</li>
 <li>JAX-compatible and JIT-compiled for use in differentiable models.</li>
 </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="cloelib.auxiliary.systematics.modes_dndz_jax" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">modes_dndz_jax</span>
+
+
+<a href="#cloelib.auxiliary.systematics.modes_dndz_jax" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">modes_dndz_jax</span><span class="p">(</span><span class="n"><span title="cloelib.auxiliary.systematics.modes_dndz_jax(dndz)">dndz</span></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.auxiliary.systematics.modes_dndz_jax(z)">z</span></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.auxiliary.systematics.modes_dndz_jax(modes)">modes</span></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.auxiliary.systematics.modes_dndz_jax(amplitudes)">amplitudes</span></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Perturb redshift distributions using a linear combination of redshift modes.</p>
+<h6 id="cloelib.auxiliary.systematics.modes_dndz_jax--parameters">Parameters<a class="headerlink" href="#cloelib.auxiliary.systematics.modes_dndz_jax--parameters" title="Permanent link">&para;</a></h6>
+<p>dndz : array
+    Fiducial redshift distributions, shape (N_bins, N_z).
+z : array
+    Redshift grid, shape (N_z,).
+modes : array
+    Redshift modes, shape (N_modes, N_bins, N_z).
+amplitudes : array
+    Mode amplitudes, shape (N_modes,).</p>
+<h6 id="cloelib.auxiliary.systematics.modes_dndz_jax--returns">Returns<a class="headerlink" href="#cloelib.auxiliary.systematics.modes_dndz_jax--returns" title="Permanent link">&para;</a></h6>
+<p>array
+    Perturbed and normalised redshift distributions,
+    shape (N_bins, N_z).</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h4 id="cloelib.auxiliary.systematics.apply_dndz_systematics" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-function"></code>            <span class="doc doc-object-name doc-function-name">apply_dndz_systematics</span>
+
+
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">apply_dndz_systematics</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(dndz)">dndz</a></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(z)">z</a></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(nuisance_params)">nuisance_params</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">[</span><span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><span title="typing.Any">Any</span></span><span class="p">],</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(prefix)">prefix</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(model)">model</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'shift_stretch'</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.auxiliary.systematics.apply_dndz_systematics(modes)">modes</a></span><span class="p">:</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.auxiliary.systematics.T">T</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Apply redshift distribution systematics to a set of n(z) distributions.</p>
+<p>Supports two models:
+- <code>shift_stretch</code>: applies redshift shifts and width variations to each
+  tomographic bin.
+- <code>modes</code>: applies a linear combination of redshift distribution
+  modes, with amplitudes specified by nuisance parameters.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(dndz)" class="doc doc-heading doc-heading-parameter">              <b><code>dndz</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(dndz)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="cloelib.auxiliary.systematics.T">T</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshift distributions for the tomographic bins, with shape
+(N_bins, N_z).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(z)" class="doc doc-heading doc-heading-parameter">              <b><code>z</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(z)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="cloelib.auxiliary.systematics.T">T</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshift grid, with shape (N_z,).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(nuisance_params)" class="doc doc-heading doc-heading-parameter">              <b><code>nuisance_params</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(nuisance_params)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="dict">dict</span>[<span title="str">str</span>, <span title="typing.Any">Any</span>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Dictionary containing the nuisance parameter values.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(prefix)" class="doc doc-heading doc-heading-parameter">              <b><code>prefix</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(prefix)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="str">str</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Prefix used to identify the relevant nuisance parameters
+(e.g. <code>"pos"</code>, <code>"shear"</code> or <code>"gw"</code>).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(model)" class="doc doc-heading doc-heading-parameter">              <b><code>model</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(model)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;shift_stretch&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Systematics model to apply. Defaults to <code>"shift_stretch"</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.auxiliary.systematics.apply_dndz_systematics(modes)" class="doc doc-heading doc-heading-parameter">              <b><code>modes</code></b>
+<a href="#cloelib.auxiliary.systematics.apply_dndz_systematics(modes)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="cloelib.auxiliary.systematics.T">T</span> | None</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshift distribution modes, with shape (N_modes, N_bins, N_z).
+Required when <code>model="modes"</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.auxiliary.systematics.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>The redshift distributions after applying the selected systematics.</p>
+          </div>
+        </li>
+    </ul>
 
           
 

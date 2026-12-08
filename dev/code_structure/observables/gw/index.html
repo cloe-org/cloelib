@@ -845,6 +845,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#redshift-distribution-systematics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redshift Distribution Systematics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redshift Distribution Systematics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shift-and-stretch-model-default" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shift-and-stretch model (default)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#redshift-mode-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redshift-mode model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1291,6 +1330,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#redshift-distribution-systematics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redshift Distribution Systematics
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redshift Distribution Systematics">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#shift-and-stretch-model-default" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Shift-and-stretch model (default)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#redshift-mode-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redshift-mode model
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#next-steps" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1517,6 +1595,77 @@ n_i^{\mathrm{GW}}(z')
 </code></pre></div>
 <p>Use these tracers with <code>AngularTwoPoint</code> as shown in the
 <a href="../../summary_statistics/gw/">GW summary-statistics example</a>.</p>
+<h2 id="redshift-distribution-systematics">Redshift Distribution Systematics<a class="headerlink" href="#redshift-distribution-systematics" title="Permanent link">&para;</a></h2>
+<p>Both <code>GWNumberCountsTracer</code> and <code>GWWeakLensingTracer</code> support the same
+redshift-distribution systematic models as the photometric tracers.
+The model is selected through the keyword-only argument
+<code>dndz_redshift_model</code>.</p>
+<h3 id="shift-and-stretch-model-default">Shift-and-stretch model (default)<a class="headerlink" href="#shift-and-stretch-model-default" title="Permanent link">&para;</a></h3>
+<p>The default model, <code>dndz_redshift_model="shift_stretch"</code>, applies
+a per-bin redshift shift and width variation to the input GW source
+distributions.</p>
+<p>The nuisance parameters are <code>dz_gw_{i}</code> and <code>width_gw_{i}</code>, where
+the bin index <code>i</code> is 1-indexed.</p>
+<h3 id="redshift-mode-model">Redshift-mode model<a class="headerlink" href="#redshift-mode-model" title="Permanent link">&para;</a></h3>
+<p>Alternatively, set <code>dndz_redshift_model="modes"</code> to model redshift
+uncertainties using a linear combination of fixed redshift-distribution
+modes.</p>
+<p>The modes are passed through <code>dndz_modes</code>, with expected shape
+<code>(n_modes, n_bins, n_z)</code>.</p>
+<p>The perturbed distribution is constructed as</p>
+<div class="arithmatex">\[
+n_i^{\mathrm{pert}}(z) =
+n_i(z) + \sum_{k=1}^{N_{\mathrm{modes}}}
+a_k\,m_{k,i}(z),
+\]</div>
+<p>where <span class="arithmatex">\(m_{k,i}(z)\)</span> is the <span class="arithmatex">\(k\)</span>-th mode for bin <span class="arithmatex">\(i\)</span> and <span class="arithmatex">\(a_k\)</span> its
+corresponding nuisance amplitude. Negative values are clipped to zero,
+and each tomographic bin is subsequently renormalized.</p>
+<p>The nuisance amplitudes are named <code>dndz_mode_gw_{k}</code>, with <code>k</code>
+1-indexed. For example, two modes require <code>dndz_mode_gw_1</code> and
+<code>dndz_mode_gw_2</code>.</p>
+<p><strong>Important:</strong> Both GW tracers use the same <code>gw</code> prefix. They therefore
+share the same redshift-distribution modes and nuisance amplitudes when
+describing the same GW source sample.</p>
+<p><strong>Example</strong>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Two modes for the GW redshift distributions</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="c1"># Each mode has shape (n_bins, n_z)</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">mode_1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">gw_dndz</span><span class="p">)</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">mode_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">gw_dndz</span><span class="p">)</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">mode_1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># First mode in the first bin</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">mode_2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># Second mode in the first bin</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">gw_dndz_modes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">mode_1</span><span class="p">,</span> <span class="n">mode_2</span><span class="p">])</span>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>
+<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="n">gw_nuisance</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a>    <span class="s2">"b1_gw_bin0"</span><span class="p">:</span> <span class="mf">1.5</span><span class="p">,</span>
+<a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a>    <span class="s2">"dndz_mode_gw_1"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a>    <span class="s2">"dndz_mode_gw_2"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-3-15" name="__codelineno-3-15" href="#__codelineno-3-15"></a><span class="p">}</span>
+<a id="__codelineno-3-16" name="__codelineno-3-16" href="#__codelineno-3-16"></a>
+<a id="__codelineno-3-17" name="__codelineno-3-17" href="#__codelineno-3-17"></a><span class="n">gw_number_counts</span> <span class="o">=</span> <span class="n">GWNumberCountsTracer</span><span class="p">(</span>
+<a id="__codelineno-3-18" name="__codelineno-3-18" href="#__codelineno-3-18"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">perturbations</span><span class="p">,</span>
+<a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>    <span class="n">dndz</span><span class="o">=</span><span class="n">gw_dndz</span><span class="p">,</span>
+<a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
+<a id="__codelineno-3-21" name="__codelineno-3-21" href="#__codelineno-3-21"></a>    <span class="n">gw_bias_model</span><span class="o">=</span><span class="s2">"per_bin"</span><span class="p">,</span>
+<a id="__codelineno-3-22" name="__codelineno-3-22" href="#__codelineno-3-22"></a>    <span class="n">nuisance_params</span><span class="o">=</span><span class="n">gw_nuisance</span><span class="p">,</span>
+<a id="__codelineno-3-23" name="__codelineno-3-23" href="#__codelineno-3-23"></a>    <span class="n">dndz_redshift_model</span><span class="o">=</span><span class="s2">"modes"</span><span class="p">,</span>
+<a id="__codelineno-3-24" name="__codelineno-3-24" href="#__codelineno-3-24"></a>    <span class="n">dndz_modes</span><span class="o">=</span><span class="n">gw_dndz_modes</span><span class="p">,</span>
+<a id="__codelineno-3-25" name="__codelineno-3-25" href="#__codelineno-3-25"></a><span class="p">)</span>
+<a id="__codelineno-3-26" name="__codelineno-3-26" href="#__codelineno-3-26"></a>
+<a id="__codelineno-3-27" name="__codelineno-3-27" href="#__codelineno-3-27"></a><span class="n">gw_weak_lensing</span> <span class="o">=</span> <span class="n">GWWeakLensingTracer</span><span class="p">(</span>
+<a id="__codelineno-3-28" name="__codelineno-3-28" href="#__codelineno-3-28"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">perturbations</span><span class="p">,</span>
+<a id="__codelineno-3-29" name="__codelineno-3-29" href="#__codelineno-3-29"></a>    <span class="n">dndz</span><span class="o">=</span><span class="n">gw_dndz</span><span class="p">,</span>
+<a id="__codelineno-3-30" name="__codelineno-3-30" href="#__codelineno-3-30"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
+<a id="__codelineno-3-31" name="__codelineno-3-31" href="#__codelineno-3-31"></a>    <span class="n">nuisance_params</span><span class="o">=</span><span class="n">gw_nuisance</span><span class="p">,</span>
+<a id="__codelineno-3-32" name="__codelineno-3-32" href="#__codelineno-3-32"></a>    <span class="n">dndz_redshift_model</span><span class="o">=</span><span class="s2">"modes"</span><span class="p">,</span>
+<a id="__codelineno-3-33" name="__codelineno-3-33" href="#__codelineno-3-33"></a>    <span class="n">dndz_modes</span><span class="o">=</span><span class="n">gw_dndz_modes</span><span class="p">,</span>
+<a id="__codelineno-3-34" name="__codelineno-3-34" href="#__codelineno-3-34"></a><span class="p">)</span>
+</code></pre></div>
+<p>When all mode amplitudes are zero, the fiducial redshift distributions
+are recovered, provided they are normalized. The default
+<code>shift_stretch</code> model does not require <code>dndz_modes</code>.</p>
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../summary_statistics/gw/">Gravitational-Wave Summary Statistics</a> – Compute angular power spectra</li>

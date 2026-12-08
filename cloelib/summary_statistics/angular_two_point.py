@@ -1448,6 +1448,7 @@ class AngularTwoPoint:
                     break
                 if isinstance(self.tracer1, B) and isinstance(self.tracer2, A):
                     rule_fn = fn
+                    key_was_reversed = True
                     break
 
         if rule_fn is None:

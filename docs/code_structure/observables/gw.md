@@ -179,6 +179,94 @@ assert lensing_window.shape == (1, len(z))
 Use these tracers with `AngularTwoPoint` as shown in the
 [GW summary-statistics example](../summary_statistics/gw.md).
 
+## Redshift Distribution Systematics
+
+Both `GWNumberCountsTracer` and `GWWeakLensingTracer` support the same
+redshift-distribution systematic models as the photometric tracers.
+The model is selected through the keyword-only argument
+`dndz_redshift_model`.
+
+### Shift-and-stretch model (default)
+
+The default model, `dndz_redshift_model="shift_stretch"`, applies
+a per-bin redshift shift and width variation to the input GW source
+distributions.
+
+The nuisance parameters are `dz_gw_{i}` and `width_gw_{i}`, where
+the bin index `i` is 1-indexed.
+
+### Redshift-mode model
+
+Alternatively, set `dndz_redshift_model="modes"` to model redshift
+uncertainties using a linear combination of fixed redshift-distribution
+modes.
+
+The modes are passed through `dndz_modes`, with expected shape
+`(n_modes, n_bins, n_z)`.
+
+The perturbed distribution is constructed as
+
+$$
+n_i^{\mathrm{pert}}(z) =
+n_i(z) + \sum_{k=1}^{N_{\mathrm{modes}}}
+a_k\,m_{k,i}(z),
+$$
+
+where $m_{k,i}(z)$ is the $k$-th mode for bin $i$ and $a_k$ its
+corresponding nuisance amplitude. Negative values are clipped to zero,
+and each tomographic bin is subsequently renormalized.
+
+The nuisance amplitudes are named `dndz_mode_gw_{k}`, with `k`
+1-indexed. For example, two modes require `dndz_mode_gw_1` and
+`dndz_mode_gw_2`.
+
+**Important:** Both GW tracers use the same `gw` prefix. They therefore
+share the same redshift-distribution modes and nuisance amplitudes when
+describing the same GW source sample.
+
+**Example**:
+
+```python
+# Two modes for the GW redshift distributions
+# Each mode has shape (n_bins, n_z)
+mode_1 = np.zeros_like(gw_dndz)
+mode_2 = np.zeros_like(gw_dndz)
+
+mode_1[0] = ...  # First mode in the first bin
+mode_2[0] = ...  # Second mode in the first bin
+
+gw_dndz_modes = np.stack([mode_1, mode_2])
+
+gw_nuisance = {
+    "b1_gw_bin0": 1.5,
+    "dndz_mode_gw_1": 0.0,
+    "dndz_mode_gw_2": 0.0,
+}
+
+gw_number_counts = GWNumberCountsTracer(
+    perturbations=perturbations,
+    dndz=gw_dndz,
+    z=z,
+    gw_bias_model="per_bin",
+    nuisance_params=gw_nuisance,
+    dndz_redshift_model="modes",
+    dndz_modes=gw_dndz_modes,
+)
+
+gw_weak_lensing = GWWeakLensingTracer(
+    perturbations=perturbations,
+    dndz=gw_dndz,
+    z=z,
+    nuisance_params=gw_nuisance,
+    dndz_redshift_model="modes",
+    dndz_modes=gw_dndz_modes,
+)
+```
+
+When all mode amplitudes are zero, the fiducial redshift distributions
+are recovered, provided they are normalized. The default
+`shift_stretch` model does not require `dndz_modes`.
+
 ## Next Steps
 
 - [Gravitational-Wave Summary Statistics](../summary_statistics/gw.md) – Compute angular power spectra

@@ -64,4 +64,4 @@ def isotropic_volume_distance(z, da, hz) -> np.ndarray:
     Returns: (np.ndarray) :
         Isotropic volume distance
     """
-    return ((1 + z) ** 2 * da**2 * constants.SPEED_OF_LIGHT * z / hz) ** (1 / 3.0)
+    return ((1 + z) ** 2 * da**2 * constants.SPEED_OF_LIGHT_KM_S * z / hz) ** (1 / 3.0)

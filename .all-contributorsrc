@@ -6,7 +6,7 @@
   ],
   "commitType": "docs",
   "commitConvention": "angular",
-  "contributorsPerLine": 7,
+  "contributorsPerLine": 5,
   "contributors": [
     {
       "login": "ahallcosmo",
@@ -132,7 +132,8 @@
         "content",
         "data",
         "doc",
-        "talk"
+        "talk",
+        "review"
       ]
     },
     {
@@ -819,6 +820,15 @@
       "name": "Alessio Spurio Mancini",
       "avatar_url": "https://avatars.githubusercontent.com/u/16155457?v=4",
       "profile": "http://www.alessiospuriomancini.org",
+      "contributions": [
+        "review"
+      ]
+    },
+    {
+      "login": "LeonorLisboa",
+      "name": "Leonor N. L. Simões",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173699770?v=4",
+      "profile": "https://leonorlisboa.github.io/",
       "contributions": [
         "review"
       ]

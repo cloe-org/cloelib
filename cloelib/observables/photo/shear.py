@@ -62,7 +62,7 @@ from cloelib.utils.math import (
     simps,
 )
 from cloelib.utils.redshift import check_nonzero_redshifts
-from cloelib.utils.systematics import shift_dndz_jax, stretch_dndz_jax
+from cloelib.utils.systematics import apply_dndz_systematics
 from cloelib.observables.photo.contributions import (
     IntrinsicAlignmentContribution,
     Contribution,
@@ -476,7 +476,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
         normalisation detail.
         """
         h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
-        return self._tracer.dndz_shifted * h_over_c[None, :]
+        return self._tracer.dndz_with_systematics * h_over_c[None, :]
 
     def _C1(self, zs):
         omega_m0 = self._tracer.background.Omega_m(0.0)
@@ -747,7 +747,7 @@ class TATTMContribution(IntrinsicAlignmentContribution):
         The per-bin amplitudes enter through `get_pk_terms` instead.
         """
         h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
-        return self._tracer.dndz_shifted * h_over_c[None, :]
+        return self._tracer.dndz_with_systematics * h_over_c[None, :]
 
     def _weighted_kernels(self, zs, bank: SpectraBank):
         """`C * compute_kernel` for C1, C1delta, C2 on `zs`.
@@ -855,12 +855,16 @@ class ShearTracer:
         nuisance_params: dict,
         ia_model: "str | Contribution | None" = None,
         tatt_loop_computer: Optional[TATTLoopComputer] = None,
+        *,
+        dndz_redshift_model: str = "shift_stretch",
+        dndz_modes: np.ndarray | None = None,
     ):
         r"""Construct a tomographic cosmic-shear tracer.
 
         ``dndz`` is expected to have shape ``(n_bin, len(z))`` with
-        normalized distributions. Per-bin width transformations are applied
-        before redshift shifts. ``z`` must not contain zero.
+        normalized distributions. If `dndz_redshift_model="shift_stretch"`
+        per-bin width transformations are applied before redshift shifts.
+        ``z`` must not contain zero.
 
         Args:
           perturbations: Backend supplying background and perturbation
@@ -897,11 +901,19 @@ class ShearTracer:
             (see `TATTContribution`'s docstring). Pass
             `PBJTATTLoopComputer(perturbations)` for real FAST-PT-computed
             kernels, or any other object with the same `.compute(name)`
-            interface. Passing this with any other `ia_model` raises `ValueError`.
+            interface. Passing this with any other `ia_model` raises `ValueError`
+          dndz_redshift_model: Redshift-distribution systematic model.
+            `"shift_stretch"` applies the existing per-bin shifts and widths;
+            `"modes"` applies the supplied redshift modes.
+          dndz_modes: Fixed redshift modes, required when
+            `dndz_redshift_model="modes"`. Expected shape is `(n_modes, n_bin, len(z))`.
+            Their amplitudes are read from `nuisance_params`: `dndz_mode_shear_{k+1}`.
 
         Raises:
-          ValueError: If ``z`` contains zero, ``ia_model`` is unknown, or the
-            TATT loop-computer argument is inconsistent with ``ia_model``.
+          ValueError: If ``z`` contains zero, ``ia_model`` is unknown,
+            or ``dndz_redshift_model`` is unknown, or the
+            TATT loop-computer argument is inconsistent with ``ia_model``,
+            or the modes are missing or have an invalid shape.
         """
         check_nonzero_redshifts(z)
         self.perturbations = perturbations
@@ -915,18 +927,20 @@ class ShearTracer:
             self.nuisance_params[f"multiplicative_bias_{i + 1}"]
             for i in range(dndz.shape[0])
         ]
-        self.dz_shear_i = [
-            self.nuisance_params[f"dz_shear_{i + 1}"] for i in range(dndz.shape[0])
-        ]
-        self.width_shear_i = [
-            self.nuisance_params[f"width_shear_{i + 1}"] for i in range(dndz.shape[0])
-        ]
         self.n_z_bins = dndz.shape[0]
         self.dndz = dndz
-        # Correct dndz for width_shear
-        self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_shear_i)
-        # Correct dndz_stretched for dz_shear
-        self.dndz_shifted = shift_dndz_jax(self.dndz_stretched, z, self.dz_shear_i)
+
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="shear",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
+
+        # Backward compatibility
+        self.dndz_shifted = self.dndz_with_systematics
 
         self.lensing = LensingContribution(self)
         self.ia = self._build_ia_contribution(
@@ -1120,7 +1134,7 @@ class ShearTracer:
         r"""Return the NLA intrinsic-alignment kernel on ``z``.
 
         The per-bin kernel is ``-H(z)/c * AIA * CIA * Omega_m0 *
-        ((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_shifted``, so ``AIA`` is the
+        ((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_with_systematics``, so ``AIA`` is the
         amplitude at the pivot redshift ``z0IA`` (optional nuisance
         parameter, default 0.62, as in the case of the TATT implementation). If the backend returns a
         scale-dependent growth factor, the second tabulated k column is used;
@@ -1145,7 +1159,7 @@ class ShearTracer:
         factor = (
             -Hz / c_0 * A_IA * C_IA * Omega_m0 * ((1 + z) / (1 + z0_IA)) ** Eta_IA / Dz
         )
-        return np.einsum("ij, j->ij", self.dndz_shifted, factor)
+        return np.einsum("ij, j->ij", self.dndz_with_systematics, factor)
 
     def get_lensing_efficiency_bin(self, z, bin_idx):
         """Compute the legacy single-bin lensing efficiency.
@@ -1155,7 +1169,7 @@ class ShearTracer:
         window path uses :meth:`get_lensing_efficiency` instead.
         """
         interpolator = interpax.Akima1DInterpolator(
-            self.z, self.dndz_shifted[bin_idx, :]
+            self.z, self.dndz_with_systematics[bin_idx, :]
         )
         Ok, H0 = self.background.Omega_k0, self.background.H0
         x = np.linspace(0.0, 4, 200)
@@ -1176,7 +1190,7 @@ class ShearTracer:
         r"""
         Compute the discretized lensing efficiency for every bin.
 
-        The efficiency uses ``dndz_shifted`` and the grid distance-ratio
+        The efficiency uses ``dndz_with_systematics`` and the grid distance-ratio
         factor ``f_K(chi(z_source) - chi(z_lens)) / f_K(chi(z_source))``,
         contracted with cached
         stacked Simpson weights. The supplied redshift grid is used as both
@@ -1192,7 +1206,7 @@ class ShearTracer:
         -----
         - Assumes `z` is evenly spaced; spacing is inferred as `z[1] - z[0]`.
         - Uses a precomputed Simpson rule weight matrix (`cached_stacked_simpson`) for integration.
-        - `self.dndz_shifted` has shape ``(n_bin, len(z))``.
+        - `self.dndz_with_systematics` has shape ``(n_bin, len(z))``.
         - Efficiency is evaluated using `np.einsum`.
         """
         dz = z[1] - z[0]  # assuming equispaced!
@@ -1203,7 +1217,9 @@ class ShearTracer:
             / transverse_distance(rz, Ok, H0)[None, :]
         )
         w_matrix = cached_stacked_simpson(len(z))
-        result = np.einsum("ik, jk, jk->ij", self.dndz_shifted, rzrz, w_matrix) * dz
+        result = (
+            np.einsum("ik, jk, jk->ij", self.dndz_with_systematics, rzrz, w_matrix) * dz
+        )
         return result
 
     def get_window_lensing(self, z):

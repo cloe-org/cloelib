@@ -51,7 +51,7 @@ from cloelib.utils.geometry import transverse_distance
 from cloelib.cosmology.cosmology import Perturbations
 from cloelib.utils.math import cached_stacked_simpson
 from cloelib.utils.redshift import check_nonzero_redshifts
-from cloelib.utils.systematics import shift_dndz_jax, stretch_dndz_jax
+from cloelib.utils.systematics import apply_dndz_systematics
 from cloelib.observables.photo.contributions import CB, MATTER
 from cloelib.observables.photo.contributions import (
     IntrinsicAlignmentContribution,
@@ -539,7 +539,9 @@ class NonLinearGalaxyBiasContribution:
     def _bias_kernel(self, bias_array, z):
         """Per-bin bias-weighted density kernel: `bias_i * n_i(z) * H(z)/c`."""
         h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
-        return bias_array[:, None] * self._tracer.dndz_shifted * h_over_c[None, :]
+        return (
+            bias_array[:, None] * self._tracer.dndz_with_systematics * h_over_c[None, :]
+        )
 
     def compute_kernel(self, z):
         """The `b1` (linear-bias) part of the window only - diagnostic/
@@ -741,7 +743,7 @@ class RSDContribution:
     def compute_kernel(self, z):
         H = self._tracer.background.hubble_parameter(z, units="km/s/Mpc")
         f = self._tracer.perturbations.growth_rate(z)
-        return self._tracer.dndz_shifted * (H * f / c_0)[None, :]
+        return self._tracer.dndz_with_systematics * (H * f / c_0)[None, :]
 
 
 class PositionsTracer:
@@ -758,13 +760,15 @@ class PositionsTracer:
         nl_bias_loop_computer: NonlinearBiasLoopComputer | None = None,
         *,
         use_Pcb: bool = False,
+        dndz_redshift_model: str = "shift_stretch",
+        dndz_modes: np.ndarray | None = None,
     ):
         r"""Construct a tomographic photometric-position tracer.
 
-        ``dndz`` is expected to have shape ``(n_bin, len(z))``. Per-bin
-        width transformations are applied before redshift shifts. The redshift
-        grid must not contain zero; the window integrations assume a suitably
-        sampled grid.
+        ``dndz`` is expected to have shape ``(n_bin, len(z))``with
+        normalized distributions. If `dndz_redshift_model="shift_stretch"`
+        per-bin width transformations are applied before redshift shifts.
+        ``z`` must not contain zero; the window integrations assume a suitably sampled grid.
 
         Args:
             perturbations: Backend providing the background and perturbation
@@ -795,11 +799,19 @@ class PositionsTracer:
             use_Pcb (bool): Keyword-only. A flag indicating whether to use
                 the power spectrum of cold dark matter + baryons (no neutrinos).
                 Must be a Python `bool` (raises `TypeError` otherwise).
-                Not supported with `galaxy_bias_model="nonlinear"` (raises `NotImplementedError`).
+                Not supported with `galaxy_bias_model="nonlinear"` (raises `NotImplementedError`)
+            dndz_redshift_model: Redshift-distribution systematic model.
+                `"shift_stretch"` applies the existing per-bin shifts and widths;
+                `"modes"` applies the supplied redshift modes.
+            dndz_modes: Fixed redshift modes, required when
+                `dndz_redshift_model="modes"`. Expected shape is `(n_modes, n_bin, len(z))`.
+                Their amplitudes are read from `nuisance_params`: `dndz_mode_pos_{k+1}`.
 
         Raises:
-            ValueError: If the redshift grid contains zero or the nonlinear
-                loop-computer argument is inconsistent with the bias model.
+            ValueError: If ``z`` contains zero, or
+                ``dndz_redshift_model`` is unknown, or the nonlinear
+                loop-computer argument is inconsistent with the bias model,
+                or the modes are missing or have an invalid shape.
         """
         if not isinstance(use_Pcb, bool):
             raise TypeError(f"use_Pcb must be a bool, got {type(use_Pcb).__name__}.")
@@ -811,17 +823,20 @@ class PositionsTracer:
         self.prefact_toggle = 0
 
         self.nuisance_params = nuisance_params
-        self.dz_pos_i = [
-            self.nuisance_params[f"dz_pos_{i + 1}"] for i in range(dndz.shape[0])
-        ]
-        self.width_pos_i = [
-            self.nuisance_params[f"width_pos_{i + 1}"] for i in range(dndz.shape[0])
-        ]
         self.dndz = dndz
-        # Correct dndz for width_pos
-        self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_pos_i)
-        # Correct dndz for dz_pos
-        self.dndz_shifted = shift_dndz_jax(self.dndz_stretched, z, self.dz_pos_i)
+
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="pos",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
+
+        # Backward compatibility
+        self.dndz_shifted = self.dndz_with_systematics
+
         self.flags = {"galaxy_bias_model": galaxy_bias_model}
         self.n_z_bins = dndz.shape[0]
         self.magnification_bias = [
@@ -961,7 +976,7 @@ class PositionsTracer:
     def get_window_positions(self, z) -> np.ndarray:
         r"""Return the bias-weighted positions kernel at redshifts ``z``.
 
-        For each bin the kernel is ``b_i(z) * dndz_shifted_i(z) * H(z)/c``.
+        For each bin the kernel is ``b_i(z) * dndz_with_systematics_i(z) * H(z)/c``.
         The bias is constant per bin for ``per_bin`` and redshift-dependent
         for ``per_bin_int`` and ``poly``. In nonlinear mode this window is a
         diagnostic using the linear ``b1`` component; the full spectrum is
@@ -978,7 +993,7 @@ class PositionsTracer:
         def per_bin_case():
             window = (
                 self.bias_array[: self.n_z_bins, None]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / c_0
             )
@@ -987,7 +1002,7 @@ class PositionsTracer:
         def z_func_case():
             window = (
                 self.bias_array[None, :]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / c_0
             )
@@ -1043,7 +1058,7 @@ class PositionsTracer:
         ells : array_like
             Multipoles ell.
         H, f : array_like
-            H(z) and growth rate f(z), sampled on the same z-grid as `self.dndz_shifted`.
+            H(z) and growth rate f(z), sampled on the same z-grid as `self.dndz_with_systematics`.
         chi : array_like
             Comoving distance χ(z)=r(z), sampled on the same z-grid.
 
@@ -1053,7 +1068,7 @@ class PositionsTracer:
             The RSD window with shape ``(len(ells), n_bin, len(chi))``.
         """
         # S_i(z) = H(z) f(z) n_i(z) / c
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics
         Ok, H0 = self.background.Omega_k0, self.background.H0
         return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 
@@ -1073,7 +1088,7 @@ class PositionsTracer:
         -----
         - Assumes `z` is evenly spaced; spacing is inferred as `z[1] - z[0]`.
         - Uses a precomputed Simpson rule weight matrix (`cached_stacked_simpson`) for integration.
-        - `self.dndz_shifted` has shape ``(n_bin, len(z))``.
+        - `self.dndz_with_systematics` has shape ``(n_bin, len(z))``.
         - Efficiency is evaluated using `np.einsum`.
         """
         dz = z[1] - z[0]  # assuming equispaced!
@@ -1084,7 +1099,9 @@ class PositionsTracer:
             / transverse_distance(rz, Ok, H0)[None, :]
         )
         w_matrix = cached_stacked_simpson(len(z))
-        result = np.einsum("ik, jk, jk->ij", self.dndz_shifted, rzrz, w_matrix) * dz
+        result = (
+            np.einsum("ik, jk, jk->ij", self.dndz_with_systematics, rzrz, w_matrix) * dz
+        )
         return result
 
     def get_window_magnification(self, z):

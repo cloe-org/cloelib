@@ -10,7 +10,7 @@ import weakref
 from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
 from cloelib.utils.redshift import check_nonzero_redshifts
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.utils.systematics import shift_dndz_jax, stretch_dndz_jax
+from cloelib.utils.systematics import apply_dndz_systematics
 
 # General imports
 import jax
@@ -44,6 +44,9 @@ class GWNumberCountsTracer:
         z: np.ndarray,
         gw_bias_model: str,
         nuisance_params: dict,
+        *,
+        dndz_redshift_model: str = "shift_stretch",
+        dndz_modes: np.ndarray | None = None,
     ):
         r"""
         Initialize the class instance.
@@ -59,6 +62,19 @@ class GWNumberCountsTracer:
             the GW source bias.
           nuisance_params (dict): Redshift-shift and width parameters for every
             bin, plus parameters for the selected GW bias model.
+          dndz_redshift_model (str): Redshift-distribution systematic model.
+            ``"shift_stretch"`` (default) applies the existing per-bin
+            redshift shifts and width variations. ``"modes"`` applies a
+            linear combination of redshift distribution modes.
+          dndz_modes (np.ndarray | None): Fixed redshift distribution modes,
+            required when ``dndz_redshift_model="modes"``. Expected shape is
+            ``(n_modes, n_bins, n_z)``. Their amplitudes are read from
+            ``nuisance_params["dndz_mode_gw_1"]``, ...,
+            ``nuisance_params["dndz_mode_gw_{n_modes}"]``.
+        Raises:
+          ValueError: If ``z`` contains zero, the selected redshift
+            systematics model is unknown, or the modes are missing or have
+            an invalid shape.
         """
         check_nonzero_redshifts(z)
         self.perturbations = perturbations
@@ -70,17 +86,19 @@ class GWNumberCountsTracer:
         self.gw_prefact_toggle = 0
 
         self.nuisance_params = nuisance_params
-        self.dz_gw_i = [
-            self.nuisance_params[f"dz_gw_{i + 1}"] for i in range(dndz.shape[0])
-        ]
-        self.width_gw_i = [
-            self.nuisance_params[f"width_gw_{i + 1}"] for i in range(dndz.shape[0])
-        ]
         self.dndz = dndz
-        # Correct dndz for width_gw.
-        self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_gw_i)
-        # Correct dndz_stretched for dz_gw.
-        self.dndz_shifted = shift_dndz_jax(self.dndz_stretched, z, self.dz_gw_i)
+
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="gw",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
+
+        # Backward compatibility
+        self.dndz_shifted = self.dndz_with_systematics
         self.flags = {"gw_bias_model": gw_bias_model}
         self.n_z_bins = dndz.shape[0]
 
@@ -171,7 +189,7 @@ class GWNumberCountsTracer:
         def per_bin_case():
             window = (
                 self.bias_array[: self.n_z_bins, None]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.background.hubble_parameter(z)
                 / c_0
             )
@@ -180,7 +198,7 @@ class GWNumberCountsTracer:
         def z_func_case():
             window = (
                 self.bias_array[None, :]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.background.hubble_parameter(z)
                 / c_0
             )

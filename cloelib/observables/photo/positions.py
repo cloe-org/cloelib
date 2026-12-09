@@ -49,7 +49,7 @@ from typing import Any, Callable, Protocol
 from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
 from cloelib.utils.geometry import transverse_distance
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.utils.math import cached_stacked_simpson
+from cloelib.utils.math_functions import cached_stacked_simpson
 from cloelib.utils.redshift import check_nonzero_redshifts
 from cloelib.utils.systematics import apply_dndz_systematics
 from cloelib.observables.photo.contributions import CB, MATTER

@@ -57,7 +57,7 @@ from typing import Any, Callable, Dict, Optional, Protocol
 from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
 from cloelib.utils.geometry import cos_K, transverse_distance
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.utils.math import (
+from cloelib.utils.math_functions import (
     cached_stacked_simpson,
     simps,
 )

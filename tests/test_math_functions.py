@@ -1,4 +1,4 @@
-from cloelib.utils.math import (
+from cloelib.utils.math_functions import (
     cached_stacked_simpson,
     simpsons_weights_avg,
     simpsons_weights_jit,

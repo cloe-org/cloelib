@@ -36,7 +36,7 @@ from cloelib.utils.geometry import (
     potential_response,
     transverse_distance,
 )
-from cloelib.utils.math import (
+from cloelib.utils.math_functions import (
     quadrature_weights,
     simpsons_weights_avg,
 )

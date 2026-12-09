@@ -38,7 +38,7 @@ import jax.numpy as jnp
 import numpy as np
 
 from cloelib.utils.chebyshev import chebyshev_coefficients
-from cloelib.utils.math import safe_sqrt
+from cloelib.utils.math_functions import safe_sqrt
 from cloelib.utils.nonlimber_kernels import (
     projected_density,
     unequal_time_pk,

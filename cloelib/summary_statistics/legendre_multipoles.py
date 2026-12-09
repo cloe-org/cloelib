@@ -4,7 +4,7 @@
 from cloelib.cosmology.cosmology import Background
 from cloelib.observables.spectro.spectro import SpectroPower
 from cloelib.summary_statistics.APDistortion import APDistortion
-from cloelib.utils.math import legendre
+from cloelib.utils.math_functions import legendre
 from cloelib.utils.fftlog import fftlog
 
 # General imports

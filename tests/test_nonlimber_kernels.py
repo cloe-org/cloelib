@@ -7,7 +7,7 @@ from cloelib.utils.chebyshev import (
     chebyshev_coefficients,
     chebyshev_points_interval,
 )
-from cloelib.utils.math import simpsons_weights_jit
+from cloelib.utils.math_functions import simpsons_weights_jit
 from cloelib.utils.nonlimber_kernels import (
     kernel_on_chi_R,
     pair_integral,

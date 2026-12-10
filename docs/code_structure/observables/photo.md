@@ -214,6 +214,7 @@ Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
 - Normalizes the clustering window by `sigma8_ini`
 - Computes the growth factor relative to `z_ini` through `growth_since_zini(z)`
 - Modifies the RSD and magnification windows by including one power of the growth factor normalized to `z_ini`
+- Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction
 
 **Usage for Weyl galaxy clustering**:
 
@@ -221,8 +222,8 @@ Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
 
 **Notes**:
 
-- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylPerturbations` provides these.
-- The `z_ini` attribute and callable `sigma8_zini()` method are checked during initialization; an `AttributeError` is raised if either is missing.
+- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylLinearPerturbations` and `WeylNonLinearPerturbations` both provide these; with the former the angular power spectra use the linear power spectra at `z_ini`, with the latter the boosted ones.
+- The `z_ini` attribute and the callable `sigma8_zini()` and `growth_since_zini()` methods are checked during initialization; an `AttributeError` is raised if any is missing.
 - The redshift `z_ini` is taken directly from the perturbations object.
 - The growth factor is normalized as `D(z, k=0.1) / D(z_ini, k=0.1)`, with `k` in 1/Mpc.
 - The `include_rsd` argument controls whether redshift-space distortions are included (default `False`).

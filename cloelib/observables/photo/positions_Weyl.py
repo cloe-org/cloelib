@@ -7,9 +7,14 @@ Both classes are compatible with the Tracer protocol.
 # cloelib imports
 from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.observables.photo.positions import PositionsTracer, get_photo_rsd
+from cloelib.observables.photo.positions import (
+    PositionsTracer,
+    RSDContribution,
+    get_photo_rsd,
+)
 from cloelib.observables.photo.shear import ShearTracer
 from cloelib.auxiliary.geometry import transverse_distance
+
 
 # General imports
 import jax.numpy as np
@@ -21,8 +26,26 @@ c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
 # NOTE WEYL PROJECT: No changes to ShearTracer class --> import from usual photo.py file
 
 
+class _WeylRSDContribution(RSDContribution):
+    """Beyond-Limber RSD kernel of the Weyl tracers: the parent kernel times
+    `growth_since_zini(z) ** power`, since the spectra are evaluated at z_ini."""
+
+    def __init__(self, tracer, growth_since_zini, power: int) -> None:
+        super().__init__(tracer)
+        # The perturbations' method, not the tracer's: no reference cycle.
+        self._growth_since_zini = growth_since_zini
+        self._power = power
+
+    def compute_kernel(self, z):
+        growth = self._growth_since_zini(z) ** self._power
+        return super().compute_kernel(z) * growth[None, :]
+
+
 class PositionsTracer_Weyl_GC(PositionsTracer):
     """Positions tracer for galaxy clustering including Weyl potential (subclass of PositionsTracer)."""
+
+    #: Power of growth_since_zini in the RSD window (Limber and beyond)
+    _RSD_GROWTH_POWER = 1
 
     def __init__(
         self,
@@ -65,6 +88,13 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         # Get function growth_since_zini from perturbations object
         growth_since_zini = getattr(self.perturbations, "growth_since_zini", None)
 
+        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
+        self.rsd = (
+            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
+            if include_rsd
+            else None
+        )
+
         if callable(growth_since_zini):
             self.growth_since_zini = growth_since_zini
         else:
@@ -98,7 +128,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
     def get_window_rsd(self, ells, H, f, chi) -> np.ndarray:
         """Weyl GC RSD window: multiply by growth_factor (normalized to z_ini) once."""
         # S_i(z) = H(z) f(z) n_i(z) / c
-        growth_factor = self.growth_since_zini(self.z)
+        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
         S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics * growth_factor
         Ok, H0 = self.background.Omega_k0, self.background.H0
         return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
@@ -132,6 +162,9 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
 
 class PositionsTracer_Weyl_GGL(PositionsTracer):
     """Positions tracer for galaxy-galaxy lensing including Weyl potential (subclass of PositionsTracer)."""
+
+    #: Power of growth_since_zini in the RSD window (Limber and beyond)
+    _RSD_GROWTH_POWER = 2
 
     def __init__(
         self,
@@ -178,6 +211,13 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         # Get function growth_since_zini from perturbations object
         growth_since_zini = getattr(self.perturbations, "growth_since_zini", None)
 
+        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
+        self.rsd = (
+            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
+            if include_rsd
+            else None
+        )
+
         if callable(growth_since_zini):
             self.growth_since_zini = growth_since_zini
         else:
@@ -219,9 +259,9 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         return per_bin_case()
 
     def get_window_rsd(self, ells, H, f, chi) -> np.ndarray:
-        """Weyl GC RSD window: multiply by growth_factor (normalized to z_ini) once."""
+        """Weyl GGL RSD window: multiply by growth_factor (normalized to z_ini) twice."""
         # S_i(z) = H(z) f(z) n_i(z) / c
-        growth_factor = self.growth_since_zini(self.z)
+        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
         S = (
             (H[None, :] * f[None, :] / c_0)
             * self.dndz_with_systematics

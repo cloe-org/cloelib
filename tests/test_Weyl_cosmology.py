@@ -1,13 +1,17 @@
-import pytest
 import numpy as np
+import pytest
 
-from cloelib.cosmology.cosmology import Perturbations
 from cloelib.cosmology.class_cosmology import (
     CLASSBackground,
     CLASSLinearPerturbations,
     CLASSNonLinearPerturbations,
 )
-from cloelib.cosmology.Weyl_cosmology import WeylPerturbations
+from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.Weyl_cosmology import (
+    WeylLinearPerturbations,
+    WeylNonLinearPerturbations,
+)
+from cloelib.observables.photo.spectrum_engine import linear_source
 
 
 @pytest.fixture(scope="module")
@@ -79,15 +83,19 @@ def Weyl_perturbation_instance(
     zs,
     z_ini,
 ):
-    """Fixture to create the instance of WeylPerturbations."""
+    """Fixture to create the instance of WeylNonLinearPerturbations."""
     class_lin = class_perturbation_instances["Linear"]
     class_nl = class_perturbation_instances["NonLinear"]
 
-    Weyl_pert = WeylPerturbations(
-        nonlinearperturbations=class_nl,
+    Weyl_lin = WeylLinearPerturbations(
         linearperturbations=class_lin,
         redshifts=zs,
         z_ini=z_ini,
+    )
+    Weyl_pert = WeylNonLinearPerturbations(
+        nonlinearperturbations=class_nl,
+        linearperturbations=Weyl_lin,
+        redshifts=zs,
     )
 
     return Weyl_pert
@@ -118,14 +126,27 @@ def test_Weyl_growth_factor(Weyl_perturbation_instance, zs, ks):
     assert result.shape == (len(zs), len(ks))
 
 
-def test_Weyl_growth_rate(Weyl_perturbation_instance, zs):
-    """Test Weyl growth_rate."""
-    assert hasattr(Weyl_perturbation_instance, "growth_rate")
-    assert callable(Weyl_perturbation_instance.growth_rate)
-    result = Weyl_perturbation_instance.growth_rate()
-    assert isinstance(result, np.ndarray)
-    assert result.ndim == 1
+def test_Weyl_growth_rate(
+    Weyl_perturbation_instance, class_perturbation_instances, zs, ks
+):
+    """Test that growth_rate is the one of the underlying backends."""
+    class_lin = class_perturbation_instances["Linear"]
+    class_nl = class_perturbation_instances["NonLinear"]
+    weyl_lin = Weyl_perturbation_instance.linearperturbations
+
+    result = Weyl_perturbation_instance.growth_rate(zs)
     assert result.shape == (len(zs),)
+    np.testing.assert_allclose(result, class_nl.growth_rate(zs))
+    np.testing.assert_allclose(weyl_lin.growth_rate(zs), class_lin.growth_rate(zs))
+
+    result = Weyl_perturbation_instance.growth_rate(zs, ks)
+    assert result.shape == (len(zs), len(ks))
+    np.testing.assert_allclose(result, class_nl.growth_rate(zs, ks))
+
+    # Without redshifts: the backend's own default grid
+    np.testing.assert_allclose(
+        Weyl_perturbation_instance.growth_rate(), class_nl.growth_rate()
+    )
 
 
 def test_Weyl_power_spectrum_boost(
@@ -135,7 +156,7 @@ def test_Weyl_power_spectrum_boost(
     ks,
     z_ini,
 ):
-    """Test that WeylPerturbations applies the correct power-spectrum boost."""
+    """Test that WeylNonLinearPerturbations applies the correct power-spectrum boost."""
 
     class_lin = class_perturbation_instances["Linear"]
     class_nl = class_perturbation_instances["NonLinear"]
@@ -185,57 +206,6 @@ def test_Weyl_matter_power_spectrum_cb(
     P_weyl = Weyl_perturbation_instance.matter_power_spectrum_cb(zs, ks)
 
     np.testing.assert_allclose(P_weyl, P_expected, rtol=1e-6)
-
-
-def test_Weyl_growth_rate_redshift_selection(
-    Weyl_perturbation_instance,
-    class_perturbation_instances,
-):
-    """Test that growth_rate selects the correct redshifts."""
-
-    class_nl = class_perturbation_instances["NonLinear"]
-
-    # Growth rates and redshifts from the nonlinear CLASS object
-    growth_rates_source = class_nl.growth_rate()
-    zs_source = np.asarray(class_nl.z)
-
-    # Redshifts requested by the Weyl wrapper
-    zs_weyl = np.asarray(Weyl_perturbation_instance.z)
-
-    # Find the indices corresponding to the Weyl redshifts
-    indices = [
-        np.where(np.isclose(zs_source, z, rtol=0, atol=1e-12))[0][0] for z in zs_weyl
-    ]
-
-    # Expected growth rates
-    expected = growth_rates_source[indices]
-
-    # Actual growth rates from the Weyl wrapper
-    result = Weyl_perturbation_instance.growth_rate()
-
-    np.testing.assert_allclose(result, expected, rtol=1e-6)
-
-
-def test_Weyl_growth_rate_missing_redshift(
-    class_perturbation_instances,
-    z_ini,
-):
-    """Test that unavailable redshifts raise an error."""
-
-    class_lin = class_perturbation_instances["Linear"]
-    class_nl = class_perturbation_instances["NonLinear"]
-
-    zs_weyl = np.array([0.123456789])
-
-    weyl = WeylPerturbations(
-        nonlinearperturbations=class_nl,
-        linearperturbations=class_lin,
-        redshifts=zs_weyl,
-        z_ini=z_ini,
-    )
-
-    with pytest.raises(ValueError, match="Some redshifts"):
-        weyl.growth_rate()
 
 
 def test_Weyl_sigma8_0(
@@ -316,3 +286,45 @@ def test_Weyl_growth_since_zini_normalization(
     result = Weyl_perturbation_instance.growth_since_zini(np.array([z_ini]))
 
     np.testing.assert_allclose(result, 1.0, rtol=1e-6)
+
+
+def test_Weyl_linear_implements_protocol(Weyl_perturbation_instance):
+    """Test that the linear Weyl wrapper adheres to the protocol."""
+    assert isinstance(Weyl_perturbation_instance.linearperturbations, Perturbations)
+
+
+def test_Weyl_linear_spectra_at_zini(
+    Weyl_perturbation_instance, class_perturbation_instances, zs, ks, z_ini
+):
+    """Test that the linear Weyl spectra are the linear spectra at z_ini."""
+    class_lin = class_perturbation_instances["Linear"]
+    weyl_lin = Weyl_perturbation_instance.linearperturbations
+    zs_ini = np.full_like(zs, z_ini)
+    np.testing.assert_allclose(
+        weyl_lin.matter_power_spectrum(zs, ks),
+        class_lin.matter_power_spectrum(zs_ini, ks),
+        rtol=1e-12,
+    )
+    np.testing.assert_allclose(
+        weyl_lin.matter_power_spectrum_cb(zs, ks),
+        class_lin.matter_power_spectrum_cb(zs_ini, ks),
+        rtol=1e-12,
+    )
+
+
+def test_Weyl_linear_source(Weyl_perturbation_instance):
+    """Test that the linear spectra used by the linear Limber and beyond-Limber
+    C_ell are the linear Weyl ones (at z_ini), from either wrapper."""
+    weyl_lin = Weyl_perturbation_instance.linearperturbations
+    assert linear_source(Weyl_perturbation_instance) is weyl_lin
+    assert linear_source(weyl_lin) is weyl_lin
+
+
+def test_Weyl_nonlinear_requires_weyl_linear(class_perturbation_instances, zs):
+    """Test that a plain linear backend is refused as linearperturbations."""
+    with pytest.raises(TypeError, match="WeylLinearPerturbations"):
+        WeylNonLinearPerturbations(
+            nonlinearperturbations=class_perturbation_instances["NonLinear"],
+            linearperturbations=class_perturbation_instances["Linear"],
+            redshifts=zs,
+        )

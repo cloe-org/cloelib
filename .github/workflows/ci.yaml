@@ -76,7 +76,8 @@ jobs:
             ".[camb,classy,euclidemu2,baccoemu,FlamingoBaryonResponseEmulator,emantis,react,hiclassy,mgclassy]" \
             "HMcode2020Emu @ git+https://github.com/MariaTsedrik/HMcode2020Emu.git" \
             "MGemu @ git+https://github.com/nebblu/MGEmus.git" \
-            "mochi_classy @ git+https://github.com/mcataneo/mochi_class_public.git@mochi_classy"
+            "mochi_classy @ git+https://github.com/mcataneo/mochi_class_public.git@mochi_classy" \
+            "pybird-lss @ git+https://github.com/pierrexyz/pybird.git@e1337ef"
       - name: Run tests
         run: mamba run -n $ENV_NAME python -m pytest
       - name: Upload coverage to Codecov

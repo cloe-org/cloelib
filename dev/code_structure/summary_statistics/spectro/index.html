@@ -1225,6 +1225,10 @@
 <li>Outputs <span class="arithmatex">\(P_0(k)\)</span>, <span class="arithmatex">\(P_2(k)\)</span>, <span class="arithmatex">\(P_4(k)\)</span>, ...</li>
 <li>Allows to further compute two-point correlation functions, in cartesian and polar coordinates.</li>
 </ul>
+<p><strong>Redshift-error damping</strong>: the deterministic part of <span class="arithmatex">\(P(k, \mu)\)</span> is multiplied by
+<span class="arithmatex">\(D = \exp[-(k\mu\sigma_r)^2]\)</span>, with <span class="arithmatex">\(\sigma_r = c\,\sigma_z / H_{\rm fid}(z)\)</span> (<code>sigmaz</code>). If
+<code>fnoise</code> and <code>sigmaz_noise</code> are given, <span class="arithmatex">\(D\)</span> also includes the extended tails of the
+redshift-error distribution due to noise interlopers.</p>
 <p><strong>Example</strong>:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.cosmology.camb_cosmology</span><span class="w"> </span><span class="kn">import</span> <span class="n">CAMBBackground</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.spectro.CometEFT_spectro</span><span class="w"> </span><span class="kn">import</span> <span class="n">CometEFT_spectro</span>

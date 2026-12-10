@@ -1,6 +1,11 @@
 """Extrapolator module."""
 
+import jax.numpy as jnp
 import numpy as np
+
+DEFAULT_K_MIN = 1e-4
+DEFAULT_K_MAX = 500.0
+DEFAULT_N_K = 500
 
 
 def extend_spectra(
@@ -13,8 +18,8 @@ def extend_spectra(
     option_redshift="hm_simple",
     option_cosmo="hm_simple",
     extrap_func=None,
-    extrap_kmax=500.0,
-    extrap_kmin=1e-4,
+    extrap_kmax=DEFAULT_K_MAX,
+    extrap_kmin=DEFAULT_K_MIN,
     extrap_z=4.0,
     wavenumber_tanh_slope=10.0,
     wavenumber_tanh_scale=1.15,
@@ -74,8 +79,7 @@ def extend_spectra(
        and scales `wavenumber_out`
 
     """
-    default_n_k = 500
-    wavenumber_base = np.geomspace(extrap_kmin, extrap_kmax, default_n_k)
+    wavenumber_base = np.geomspace(extrap_kmin, extrap_kmax, DEFAULT_N_K)
 
     if isinstance(extrap_z, (int, float)):
         default_n_z = 100
@@ -306,3 +310,80 @@ def extend_spectra(
         raise Exception("Wrong cosmo extrapolation option.")
 
     return wavenumber_out, redshift_out, boost_out
+
+
+def extend_logk2_power_law(wavenumber_in, redshift_in, spectra, extrap_z, ns):
+    """JAX version of ``extend_spectra`` for its logk2/power_law/const options.
+
+    The k limits and node count are those of ``extend_spectra``. Coordinate grids
+    must be concrete; ``spectra`` and ``ns`` may be traced.
+
+    Parameters
+    ----------
+    wavenumber_in: numpy.ndarray
+        Increasing scales of ``spectra``, in units of 1/Mpc
+    redshift_in: numpy.ndarray
+        Increasing redshifts of ``spectra``
+    spectra: jax.Array
+        Spectrum at ``redshift_in`` and ``wavenumber_in``, shape (nz, nk)
+    extrap_z: numpy.ndarray
+        Redshifts to evaluate; those above ``redshift_in[-1]`` are appended
+    ns: float or jax.Array
+        Scalar spectral index, used by the logk2 high-k tail
+
+    Returns
+    -------
+    wavenumber_out: numpy.ndarray
+        Extended scales, in units of 1/Mpc
+    redshift_out: numpy.ndarray
+        Extended redshifts
+    spectra_out: jax.Array
+        Extended spectrum at ``redshift_out`` and ``wavenumber_out``
+    """
+    k = np.asarray(wavenumber_in)
+    z = np.asarray(redshift_in)
+    base = np.geomspace(DEFAULT_K_MIN, DEFAULT_K_MAX, DEFAULT_N_K)
+    k_minus, k_plus = base[base < k[0]], base[base > k[-1]]
+    extrap_z = np.asarray(extrap_z)
+    z_plus = extrap_z[extrap_z > z[-1]]
+    k_out = np.concatenate((k_minus, k, k_plus))
+    z_out = np.concatenate((z, z_plus))
+    if not np.all(np.diff(z_out) > 0):
+        raise ValueError("Construction redshifts must be strictly increasing")
+    spectra = jnp.asarray(spectra)
+
+    if len(z_plus):
+        slope = (jnp.log(spectra[-1]) - jnp.log(spectra[-2])) / (
+            np.log(1 + z[-1]) - np.log(1 + z[-2])
+        )
+        extra = (
+            spectra[-1][None, :]
+            * jnp.asarray((1 + z_plus) / (1 + z[-1]))[:, None] ** slope[None, :]
+        )
+        spectra = jnp.concatenate((spectra, extra), axis=0)
+
+    if len(k_minus):
+        slope = (jnp.log(spectra[:, 1]) - jnp.log(spectra[:, 0])) / (
+            np.log(k[1]) - np.log(k[0])
+        )
+        low = (
+            spectra[:, 0, None] * jnp.asarray(k_minus / k[0])[None, :] ** slope[:, None]
+        )
+    else:
+        low = spectra[:, :0]
+
+    if len(k_plus):
+        k3pk = k[-1] ** (4 - ns) * spectra[:, -1]
+        derivative = (k3pk - k[-2] ** (4 - ns) * spectra[:, -2]) / (
+            np.log(k[-1]) - np.log(k[-2])
+        )
+        amplitude = 0.25 * derivative**2 / k3pk
+        logkstar = np.log(k[-1]) - 2 * k3pk / derivative
+        high = (
+            jnp.asarray(k_plus)[None, :] ** -(4 - ns)
+            * amplitude[:, None]
+            * (jnp.asarray(np.log(k_plus))[None, :] - logkstar[:, None]) ** 2
+        )
+    else:
+        high = spectra[:, :0]
+    return k_out, z_out, jnp.concatenate((low, spectra, high), axis=1)

@@ -16,7 +16,7 @@ Compute multipoles $P_\ell(k)$ from 2D power spectrum $P(k, \mu)$.
 **Redshift-error damping**: the deterministic part of $P(k, \mu)$ is multiplied by
 $D = \exp[-(k\mu\sigma_r)^2]$, with $\sigma_r = c\,\sigma_z / H_{\rm fid}(z)$ (`sigmaz`). If
 `fnoise` and `sigmaz_noise` are given, $D$ also includes the extended tails of the
-redshift-error distribution due to noise interlopers (see `_damping_function`).
+redshift-error distribution due to noise interlopers.
 
 **Example**:
 

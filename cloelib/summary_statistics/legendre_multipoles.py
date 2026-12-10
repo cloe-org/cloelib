@@ -149,10 +149,14 @@ class LegendreMultipoles:
         self.background_fiducial = background_fiducial
         self.ap_distortion = APDistortion(spectro_power.background, background_fiducial)
 
-        self.use_noise_int_damping = "fnoise" in parameters
-        if self.use_noise_int_damping and "sigmaz_noise" not in parameters:
+        self.use_noise_int_damping = (
+            "fnoise" in parameters or "sigmaz_noise" in parameters
+        )
+        if self.use_noise_int_damping and not (
+            "fnoise" in parameters and "sigmaz_noise" in parameters
+        ):
             raise ValueError(
-                "'fnoise' (noise-interloper damping) requires 'sigmaz_noise'"
+                "The noise-interloper damping requires both 'fnoise' and 'sigmaz_noise'"
             )
         # Denser grid to properly sample the sharp secondary peak, if present
         self.mu_grid, self.mu_weights = np.polynomial.legendre.leggauss(
@@ -231,8 +235,9 @@ class LegendreMultipoles:
     def _damping_function(self, k: np.ndarray, mu: np.ndarray) -> np.ndarray:
         r"""Damping function due to GCsp redshift uncertainty.
 
-        If ``fnoise`` is given, the extended tails of the redshift-error distribution
-        due to noise interlopers are included and the full model reads
+        If ``fnoise`` and ``sigmaz_noise`` are given, the extended tails of the
+        redshift-error distribution due to noise interlopers are included and
+        the full model reads
 
         .. math::
             D = \left[G(\sigma_z) + \frac{1 - f_{\rm corr}}{f_{\rm corr}}

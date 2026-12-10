@@ -624,19 +624,43 @@ class NonLinearGalaxyBiasContribution:
         to match `zs_calc`. `TATTContribution.get_effective_pk` makes the
         same choice for its own C1(z)-type amplitudes, for the same reason
         - it reads `bank.zs`, not a separately-passed z.
+
+        Memoized in `bank` (under `<name>_z`), so every term and pairing of
+        one `get_Cl` call gets the same array and the engine interpolates
+        it once.
         """
-        raw = bank.get(
-            SpectrumRequest(name=name, compute=self._loop_computer.compute(name))
-        )
-        return self._growth4(bank.zs)[:, None] * raw[None, :]
+
+        def _compute(matter_pk, ks, zs):
+            del matter_pk, ks
+            raw = bank.get(
+                SpectrumRequest(name=name, compute=self._loop_computer.compute(name))
+            )
+            return self._growth4(zs)[:, None] * raw[None, :]
+
+        return bank.get(SpectrumRequest(name=f"{name}_z", compute=_compute))
+
+    def _loop_pk_minus_sig4(self, bank: SpectraBank, name: str, coeff: float):
+        """`_loop_pk(name) - coeff * sig4(z)`, memoized in `bank` like `_loop_pk`."""
+
+        def _compute(matter_pk, ks, zs):
+            del matter_pk, ks, zs
+            sig4 = self._loop_pk(bank, "nlbias_sig4")
+            return self._loop_pk(bank, name) - coeff * sig4
+
+        return bank.get(SpectrumRequest(name=f"{name}_minus_sig4", compute=_compute))
 
     def _pd1k2(self, bank: SpectraBank):
         """`k^2 P_dd(k,z)` - the `bk2` counterterm's own Pk shape. Not a
         FAST-PT loop term (no convolution integral involved), so it needs
-        no `SpectrumRequest`/`loop_computer` call at all - just `bank`'s
-        already-available `matter_pk`/`ks`.
+        no `loop_computer` call at all - just `bank`'s already-available
+        `matter_pk`/`ks`. Memoized in `bank` like `_loop_pk`.
         """
-        return bank.matter_pk * (bank.ks**2)[None, :]
+
+        def _compute(matter_pk, ks, zs):
+            del zs
+            return matter_pk * (ks**2)[None, :]
+
+        return bank.get(SpectrumRequest(name="nlbias_Pd1k2", compute=_compute))
 
     def get_pk_terms(self, other, zs, bank: SpectraBank):
         """The `PkTerm`s for `P_gg(k,z)` or `P_g,delta(k,z)`, as
@@ -670,11 +694,13 @@ class NonLinearGalaxyBiasContribution:
         k_b3nl = self._bias_kernel(self.b3nl, zs)
         k_bk2 = self._bias_kernel(self.bk2, zs)
 
+        # The constant prefactors multiply a kernel rather than the spectrum,
+        # so that terms sharing a spectrum share one (memoized) array and the
+        # engine interpolates it once.
         if isinstance(other, NonLinearGalaxyBiasContribution):
-            pd2d2 = self._loop_pk(bank, "nlbias_Pd2d2")
-            pd2s2 = self._loop_pk(bank, "nlbias_Pd2s2")
-            ps2s2 = self._loop_pk(bank, "nlbias_Ps2s2")
-            sig4 = self._loop_pk(bank, "nlbias_sig4")
+            pd2d2 = self._loop_pk_minus_sig4(bank, "nlbias_Pd2d2", 2.0)
+            pd2s2 = self._loop_pk_minus_sig4(bank, "nlbias_Pd2s2", 4.0 / 3.0)
+            ps2s2 = self._loop_pk_minus_sig4(bank, "nlbias_Ps2s2", 8.0 / 9.0)
 
             o_k_b1 = other._bias_kernel(other.b1, zs)
             o_k_b2 = other._bias_kernel(other.b2, zs)
@@ -684,28 +710,28 @@ class NonLinearGalaxyBiasContribution:
 
             return (
                 PkTerm(k_b1, o_k_b1, matter_pk),
-                PkTerm(k_b1, o_k_b2, 0.5 * pd1d2),
-                PkTerm(k_b2, o_k_b1, 0.5 * pd1d2),
-                PkTerm(k_b2, o_k_b2, 0.25 * (pd2d2 - 2.0 * sig4)),
-                PkTerm(k_b1, o_k_bs2, 0.5 * pd1s2),
-                PkTerm(k_bs2, o_k_b1, 0.5 * pd1s2),
-                PkTerm(k_b2, o_k_bs2, 0.25 * (pd2s2 - (4.0 / 3.0) * sig4)),
-                PkTerm(k_bs2, o_k_b2, 0.25 * (pd2s2 - (4.0 / 3.0) * sig4)),
-                PkTerm(k_bs2, o_k_bs2, 0.25 * (ps2s2 - (8.0 / 9.0) * sig4)),
-                PkTerm(k_b1, o_k_b3nl, 0.5 * sig3nl),
-                PkTerm(k_b3nl, o_k_b1, 0.5 * sig3nl),
-                PkTerm(k_b1, o_k_bk2, 0.5 * pd1k2),
-                PkTerm(k_bk2, o_k_b1, 0.5 * pd1k2),
+                PkTerm(k_b1, 0.5 * o_k_b2, pd1d2),
+                PkTerm(k_b2, 0.5 * o_k_b1, pd1d2),
+                PkTerm(k_b2, 0.25 * o_k_b2, pd2d2),
+                PkTerm(k_b1, 0.5 * o_k_bs2, pd1s2),
+                PkTerm(k_bs2, 0.5 * o_k_b1, pd1s2),
+                PkTerm(k_b2, 0.25 * o_k_bs2, pd2s2),
+                PkTerm(k_bs2, 0.25 * o_k_b2, pd2s2),
+                PkTerm(k_bs2, 0.25 * o_k_bs2, ps2s2),
+                PkTerm(k_b1, 0.5 * o_k_b3nl, sig3nl),
+                PkTerm(k_b3nl, 0.5 * o_k_b1, sig3nl),
+                PkTerm(k_b1, 0.5 * o_k_bk2, pd1k2),
+                PkTerm(k_bk2, 0.5 * o_k_b1, pd1k2),
             )
 
         # Galaxy-matter cross (lensing, magnification, CMB lensing, ...).
         other_kernel = other.compute_kernel(zs)
         return (
             PkTerm(k_b1, other_kernel, matter_pk),
-            PkTerm(k_b2, other_kernel, 0.5 * pd1d2),
-            PkTerm(k_bs2, other_kernel, 0.5 * pd1s2),
-            PkTerm(k_b3nl, other_kernel, 0.5 * sig3nl),
-            PkTerm(k_bk2, other_kernel, 0.5 * pd1k2),
+            PkTerm(0.5 * k_b2, other_kernel, pd1d2),
+            PkTerm(0.5 * k_bs2, other_kernel, pd1s2),
+            PkTerm(0.5 * k_b3nl, other_kernel, sig3nl),
+            PkTerm(0.5 * k_bk2, other_kernel, pd1k2),
         )
 
 

@@ -129,12 +129,14 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         return per_bin_case()
 
     def get_window_rsd(self, ells, H, f, chi) -> np.ndarray:
-        """Weyl GC RSD window: multiply by growth_factor (normalized to z_ini) once."""
+        """Weyl RSD window: the standard window times growth_factor (normalized to z_ini),
+        applied at the unshifted distance, where the standard window has P(z)."""
         # S_i(z) = H(z) f(z) n_i(z) / c
-        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics * growth_factor
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics
         Ok, H0 = self.background.Omega_k0, self.background.H0
-        return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
+        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
+        window = get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
+        return window * growth_factor[None, None, :]
 
     def get_window_magnification(self, z):
         """Weyl GC magnification: multiply by growth_factor (normalized to z_ini) once."""
@@ -262,12 +264,14 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         return per_bin_case()
 
     def get_window_rsd(self, ells, H, f, chi) -> np.ndarray:
-        """Weyl GGL RSD window: multiply by growth_factor (normalized to z_ini) twice."""
+        """Weyl RSD window: the standard window times growth_factor (normalized to z_ini),
+        applied at the unshifted distance, where the standard window has P(z)."""
         # S_i(z) = H(z) f(z) n_i(z) / c
-        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics * growth_factor
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics
         Ok, H0 = self.background.Omega_k0, self.background.H0
-        return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
+        growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
+        window = get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
+        return window * growth_factor[None, None, :]
 
     def get_window_magnification(self, z):
         """Override magnification window: include growth factor squared (Weyl-specific)."""

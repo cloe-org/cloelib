@@ -159,6 +159,14 @@ def _weyl_ggl(perturbations):
     )
 
 
+def _weyl_ggl_rsd_only(perturbations):
+    nuisance = COMMON | {f"bhat_bin{i}": 0.0 for i in range(2)}
+    jhat = {f"Jhat_bin{i}": 1.0 for i in range(2)}
+    return PositionsTracer_Weyl_GGL(
+        perturbations, _dndz(), Z_TRACER, nuisance, jhat, include_rsd=True
+    )
+
+
 def _positions_with_bias(perturbations):
     nuisance = COMMON | {f"b1_photo_bin{i}": b for i, b in enumerate((1.2, 1.5))}
     nuisance |= {f"magnification_bias_{i + 1}": 0.5 for i in range(2)}
@@ -195,14 +203,28 @@ def test_weyl_rsd_beyond_limber_matches_standard(weyl, nonlinear, store):
     np.testing.assert_allclose(out["weyl"], out["std"], rtol=1e-3)
 
 
-def test_weyl_rsd_limber_close_to_standard(weyl, nonlinear):
-    """Limber RSD Cl: the Weyl and standard ones agree to a few per cent at
-    ell >= 100 (exactly only beyond Limber, see the module docstring)."""
-    ells = jnp.array([100.0, 200.0, 500.0, 1000.0])
+def test_weyl_gc_rsd_limber_matches_standard(weyl, nonlinear):
+    """Limber GC RSD Cl: the Weyl ones (nonlinear spectra at z_ini, growth since
+    z_ini in each window) equal the standard ones (spectra at z)."""
+    ells = jnp.array([2.0, 10.0, 100.0, 1000.0])
     cl = {}
     for label, g in (("weyl", _weyl_gc(weyl)), ("std", _standard(nonlinear))):
         cl[label] = AngularTwoPoint(g, g).get_Cl_tensor(ells, None, KS)
-    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=0.05)
+    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=1e-2)
+
+
+def test_weyl_ggl_rsd_limber_matches_standard(weyl, nonlinear):
+    """Limber GGL RSD x lensing Cl: the Weyl ones (nonlinear spectra at z_ini,
+    squared growth since z_ini in the RSD window) equal the standard ones."""
+    ells = jnp.array([2.0, 10.0, 100.0, 1000.0])
+    cl = {}
+    for label, positions, perturbations in (
+        ("weyl", _weyl_ggl_rsd_only(weyl), weyl),
+        ("std", _standard(nonlinear), nonlinear),
+    ):
+        shear = ShearTracer(perturbations, _dndz(), Z_TRACER, SHEAR, ia_model=None)
+        cl[label] = AngularTwoPoint(positions, shear).get_Cl_tensor(ells, None, KS)
+    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=1e-2)
 
 
 @pytest.mark.parametrize("ell_nonlimber_max", [None, float(FAKE_ELLS[1])])

@@ -19,6 +19,8 @@ from cloelib.observables.photo.positions_Weyl import (
     ShearTracer_IAOnly,
 )
 
+import cloelib.observables.photo.positions_Weyl as weyl_module
+
 C_KM_S = SPEED_OF_LIGHT / 1000.0
 
 
@@ -161,8 +163,8 @@ def test_gc_ggl_positions_window_ratio(tracer_setup):
 
 @pytest.mark.parametrize("name,power", [("gc", 1), ("ggl", 2)])
 def test_rsd_source_growth_power(tracer_setup, monkeypatch, name, power):
-    """Verify the source passed to the shared RSD kernel, not its internals."""
-    import cloelib.observables.photo.positions_Weyl as weyl_module
+    """Verify the source passed to the shared RSD kernel (no growth) and that the
+    returned window is multiplied by the growth since z_ini to the given power."""
 
     s = tracer_setup
     tracer = getattr(s, name)
@@ -171,27 +173,28 @@ def test_rsd_source_growth_power(tracer_setup, monkeypatch, name, power):
     f = np.full_like(s.z, 0.75)
     chi = s.background.comoving_distance(s.z)
     captured = {}
+    standard_window = np.random.default_rng(0).normal(
+        size=(len(ells), tracer.n_z_bins, len(s.z))
+    )
 
     def fake_get_photo_rsd(given_ells, given_chi, source):
         captured["ells"] = np.asarray(given_ells)
         captured["chi"] = np.asarray(given_chi)
         captured["source"] = np.asarray(source)
-        return np.zeros((len(given_ells), tracer.n_z_bins, len(given_chi)))
+        return standard_window
 
     monkeypatch.setattr(weyl_module, "get_photo_rsd", fake_get_photo_rsd)
     result = tracer.get_window_rsd(ells, H, f, chi)
     growth = (1.0 + tracer.z_ini) / (1.0 + s.z)
-    expected_source = (
-        H[None, :]
-        * f[None, :]
-        / C_KM_S
-        * np.asarray(tracer.dndz_shifted)
-        * growth[None, :] ** power
-    )
+    expected_source = H[None, :] * f[None, :] / C_KM_S * np.asarray(tracer.dndz_shifted)
     np.testing.assert_allclose(captured["source"], expected_source, rtol=1e-6)
     np.testing.assert_array_equal(captured["ells"], ells)
     np.testing.assert_array_equal(captured["chi"], chi)
-    assert np.asarray(result).shape == (len(ells), 2, len(s.z))
+    np.testing.assert_allclose(
+        np.asarray(result),
+        standard_window * growth[None, None, :] ** power,
+        rtol=1e-6,
+    )
 
 
 @pytest.mark.parametrize("name,power", [("gc", 1), ("ggl", 2)])

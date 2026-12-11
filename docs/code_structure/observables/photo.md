@@ -208,7 +208,7 @@ Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
 **What it does**:
 
 - Inherits from `PositionsTracer` and accepts a `Perturbations` object
-- Requires the perturbations object to provide a `z_ini` attribute and a callable `sigma8_zini()` method
+- Requires the perturbations object to provide a `z_ini` attribute and callable `sigma8_zini()` and `growth_since_zini()` methods
 - Forces the per-bin galaxy bias model (`galaxy_bias_model="per_bin"`)
 - Uses `bhat_binN` nuisance parameters for the galaxy bias times the matter fluctuation amplitude
 - Normalizes the clustering window by `sigma8_ini`
@@ -218,7 +218,7 @@ Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
 
 **Usage for Weyl galaxy clustering**:
 
-`PositionsTracer_Weyl_GC` is intended to be combined with another `PositionsTracer_Weyl_GC` for galaxy clustering using the `bhat_binN` parameterization. This bias parameterization is shared with `PositionsTracer_Weyl_GGL`, allowing the two tracers to be used in a joint galaxy clusering + galaxy-galaxy lensing Weyl-potential analysis.
+`PositionsTracer_Weyl_GC` is intended to be combined with another `PositionsTracer_Weyl_GC` for galaxy clustering using the `bhat_binN` parameterization. This bias parameterization is shared with `PositionsTracer_Weyl_GGL`, allowing the two tracers to be used in a joint galaxy clustering + galaxy-galaxy lensing Weyl-potential analysis.
 
 **Notes**:
 
@@ -239,7 +239,7 @@ Weyl-specific galaxy-galaxy lensing tracer built on top of `PositionsTracer`.
 **What it does**:
 
 - Inherits from `PositionsTracer` and accepts a `Perturbations` object
-- Requires the perturbations object to provide a `z_ini` attribute and a callable `sigma8_zini()` method
+- Requires the perturbations object to provide a `z_ini` attribute and a callable `sigma8_zini()` and `growth_since_zini()` methods
 - Forces the per-bin galaxy bias model (`galaxy_bias_model="per_bin"`)
 - Uses `bhat_binN` nuisance parameters for the galaxy bias times the matter fluctuation amplitude
 - Uses `Jhat_binN` parameters, provided through the separate `Jhat_params` dictionary, for the per-bin Weyl potential amplitude
@@ -251,7 +251,7 @@ Weyl-specific galaxy-galaxy lensing tracer built on top of `PositionsTracer`.
 
 `PositionsTracer_Weyl_GGL` is intended to be combined with a `ShearTracer` (constructed with `ia_model=None`) for a galaxy-galaxy lensing analysis sensitive to the Weyl potential parameters `Jhat_binN` as well as to `bhat_binN`.
 
-The intrinsic-alignment contribution can then be calculated separately using the standard `PositionsTracer` together with `ShearTracer_IAOnly`. This allows the Weyl-modified lensing contribution and the standard intrinsic-alignment contribution to be treated independently.
+The intrinsic-alignment contribution can then be calculated separately using the standard `PositionsTracer` together with `ShearTracer_IAOnly`, both initialised with a standard perturbations object rather than a Weyl one. This allows the Weyl-modified lensing contribution and the standard intrinsic-alignment contribution to be treated independently.
 
 **Notes**:
 
@@ -283,7 +283,7 @@ Shear tracer that computes only the intrinsic-alignment contribution, without th
 
 The Weyl galaxy-galaxy lensing contribution is computed using `PositionsTracer_Weyl_GGL` combined with a standard `ShearTracer` without intrinsic alignments (`ia_model=None`).
 
-The intrinsic-alignment contribution is computed separately using the standard `PositionsTracer` combined with `ShearTracer_IAOnly`.
+The intrinsic-alignment contribution is computed separately using the standard `PositionsTracer` combined with `ShearTracer_IAOnly`, both initialised with a standard perturbations object (e.g. `CLASSNonLinearPerturbations`), not with `WeylLinearPerturbations` or `WeylNonLinearPerturbations`, so that the IA term uses the power spectrum at the actual redshift rather than the one at `z_ini`.
 
 This separation allows the gravitational lensing contribution to follow the Weyl prescription, while the intrinsic-alignment contribution is calculated using the standard prescription.
 

@@ -1,7 +1,10 @@
 """
-Module with two classes for each observable tracer type: shear and galaxy positions.
+Module with two child classes of PositionsTracer (PositionsTracer_Weyl_GC for galaxy clustering and PositionsTracer_Weyl_GGL for galaxy-galaxy lensing).
+These implement the model-independent Weyl potential observable Jhat.
 
-Both classes are compatible with the Tracer protocol.
+Additionally, this module contains a child class of ShearTracer (ShearTracer_IAOnly) that only includes the intrinsic alignment contribution to the shear signal.
+
+All classes are compatible with the Tracer protocol.
 """
 
 # cloelib imports

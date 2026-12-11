@@ -12,6 +12,7 @@ from cloelib.cosmology.Weyl_cosmology import (
     WeylNonLinearPerturbations,
 )
 from cloelib.observables.photo.spectrum_engine import linear_source
+from types import SimpleNamespace
 
 
 @pytest.fixture(scope="module")
@@ -104,6 +105,29 @@ def Weyl_perturbation_instance(
 def test_Weyl_perturbation_implements_protocol(Weyl_perturbation_instance):
     """Test that the WeylPerturbation instance adhere to the protocol."""
     assert isinstance(Weyl_perturbation_instance, Perturbations)
+
+
+def test_Weyl_linear_z_ini_above_linear_grid(class_perturbation_instances, zs):
+    """Test that z_ini above the linear redshift grid is refused."""
+    class_lin = class_perturbation_instances["Linear"]
+    z_ini = float(np.max(class_lin.z)) + 1.0
+    with pytest.raises(ValueError, match=r"linearperturbations\.z"):
+        WeylLinearPerturbations(
+            linearperturbations=class_lin, redshifts=zs, z_ini=z_ini
+        )
+
+
+def test_Weyl_nonlinear_z_ini_above_nonlinear_grid(Weyl_perturbation_instance, zs, ks):
+    """Test that z_ini above the nonlinear redshift grid is refused."""
+    weyl_lin = Weyl_perturbation_instance.linearperturbations
+    # Only k and z are read before the check
+    nonlinear = SimpleNamespace(k=ks, z=np.array([0.0, weyl_lin.z_ini - 1.0]))
+    with pytest.raises(ValueError, match=r"nonlinearperturbations\.z"):
+        WeylNonLinearPerturbations(
+            nonlinearperturbations=nonlinear,
+            linearperturbations=weyl_lin,
+            redshifts=zs,
+        )
 
 
 def test_Weyl_matter_power_spectrum(Weyl_perturbation_instance, zs, ks):

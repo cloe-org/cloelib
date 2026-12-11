@@ -34,16 +34,18 @@ def hi_class_background_instance(scope="module"):
     return hi_class_instance
 
 
-def test_hi_class_background_required_methods():
+def test_hi_class_background_required_methods(hi_class_background_instance):
     """Test that all required methods are present."""
     methods_required = {
         name
         for name, value in Background.__dict__.items()
         if callable(value) and not name.startswith("_")
     }
-    contents = hi_classBackground.__dict__.items()
     methods_found = {
-        name for name, value in contents if callable(value) and not name.startswith("_")
+        name
+        for name in dir(hi_class_background_instance)
+        if callable(getattr(hi_class_background_instance, name))
+        and not name.startswith("_")
     }
     assert methods_required <= methods_found
 
@@ -653,3 +655,9 @@ def test_nl_matter_power_spectrum_cb_with_neutrinos(
         assert np.isclose(pk_cb[i, j], pk_direct, rtol=1e-12, atol=1e-15), (
             f"Mismatch at z={z_test}, k={k_test}"
         )
+
+
+def test_hi_class_background_get_background(hi_class_background_instance):
+    background = hi_class_background_instance.get_background()
+    assert isinstance(background, dict)
+    assert background

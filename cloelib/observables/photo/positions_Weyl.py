@@ -91,13 +91,6 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         # Get function growth_since_zini from perturbations object
         growth_since_zini = getattr(self.perturbations, "growth_since_zini", None)
 
-        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
-        self.rsd = (
-            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
-            if include_rsd
-            else None
-        )
-
         if callable(growth_since_zini):
             self.growth_since_zini = growth_since_zini
         else:
@@ -106,6 +99,13 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
                 "for Weyl calculations. Please ensure that the perturbations object "
                 "is an instance of WeylPerturbations."
             )
+
+        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
+        self.rsd = (
+            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
+            if include_rsd
+            else None
+        )
 
         # Override bias_array to use bhat_binN naming (bhat = b(z)*sigma8(z))
         bias_vals = np.asarray(
@@ -216,13 +216,6 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         # Get function growth_since_zini from perturbations object
         growth_since_zini = getattr(self.perturbations, "growth_since_zini", None)
 
-        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
-        self.rsd = (
-            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
-            if include_rsd
-            else None
-        )
-
         if callable(growth_since_zini):
             self.growth_since_zini = growth_since_zini
         else:
@@ -231,6 +224,13 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
                 "for Weyl calculations. Please ensure that the perturbations object "
                 "is an instance of WeylPerturbations."
             )
+
+        # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
+        self.rsd = (
+            _WeylRSDContribution(self, self.growth_since_zini, self._RSD_GROWTH_POWER)
+            if include_rsd
+            else None
+        )
 
         # Override bias_array to use bhat_binN naming (bhat = b(z)*sigma8(z) in your scheme)
         bias_vals = np.asarray(

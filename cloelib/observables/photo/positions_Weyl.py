@@ -262,11 +262,7 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         """Weyl GGL RSD window: multiply by growth_factor (normalized to z_ini) twice."""
         # S_i(z) = H(z) f(z) n_i(z) / c
         growth_factor = self.growth_since_zini(self.z) ** self._RSD_GROWTH_POWER
-        S = (
-            (H[None, :] * f[None, :] / c_0)
-            * self.dndz_with_systematics
-            * growth_factor**2
-        )
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics * growth_factor
         Ok, H0 = self.background.Omega_k0, self.background.H0
         return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 

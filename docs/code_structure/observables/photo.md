@@ -229,6 +229,8 @@ Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
 - The `include_rsd` argument controls whether redshift-space distortions are included (default `False`).
 - This is a photometric tracer and still conforms to the `Tracer` protocol.
 - It reuses the parent `PositionsTracer` machinery for the inherited window pieces, including the magnification efficiency and `get_window`.
+- Note that the RSD contribution, when passing and instance of `PositionsTracer_Weyl_GC` twice to `AngularTwoPoint`, exactly matches the standard implementation (i.e. when passing a standard `PositionsTracer` instance). This is true for both the Limber and non-Limber calculation as verified in `test_Weyl_angular_two_point.py`.
+- `PositionsTracer_Weyl_GC` drops the argument `use_Pcb` from the parent class, thus enforcing the default value `use_Pcb = False`, meaning that the total matter power spectrum is always used.
 
 ### PositionsTracer_Weyl_GGL
 
@@ -246,6 +248,7 @@ Weyl-specific galaxy-galaxy lensing tracer built on top of `PositionsTracer`.
 - Modifies the clustering window with `Jhat`, `bhat`, `Omega_m(z)^{-1}`, and `sigma8_ini^{-2}`
 - Computes the growth factor relative to `z_ini` through `growth_since_zini(z)`
 - Modifies the RSD and magnification windows by including the square of the growth factor normalized to `z_ini`
+- Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction, although RSD is negligible for galaxy-galaxy lensing (see notes below).
 
 **Usage for Weyl galaxy-galaxy lensing**:
 
@@ -255,13 +258,16 @@ The intrinsic-alignment contribution can then be calculated separately using the
 
 **Notes**:
 
-- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylPerturbations` provides these.
-- The `z_ini` attribute and callable `sigma8_zini()` method are checked during initialization; an `AttributeError` is raised if either is missing.
+- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylLinearPerturbations` and `WeylNonLinearPerturbations` both provide these; with the former the angular power spectra use the linear power spectra at `z_ini`, with the latter the boosted ones.
+- The `z_ini` attribute and the callable `sigma8_zini()` and `growth_since_zini()` methods are checked during initialization; an `AttributeError` is raised if any is missing.
 - The redshift `z_ini` is taken directly from the perturbations object.
 - The growth factor is normalized as `D(z, k=0.1) / D(z_ini, k=0.1)`, with `k` in 1/Mpc.
 - The `include_rsd` argument controls whether redshift-space distortions are included (default `False`).
 - This is a photometric tracer and still conforms to the `Tracer` protocol.
 - It inherits the remaining tracer behavior from `PositionsTracer`.
+- The `ShearTracer` combined with `PositionsTracer_Weyl_GGL` must be built on the same Weyl perturbations object as the GGL tracer, to ensure that results do not depend on the order in which they are passed to `AngularTwoPoint` (which takes the power spectra from the first tracer only); `AngularTwoPoint` raises a `ValueError` otherwise.
+- Note that the beyond-Limber RSD contribution, when passing an instance of `PositionsTracer_Weyl_GGL` and `ShearTracer` to `AngularTwoPoint`, does not exactly match the standard implementation (i.e. when passing a standard `PositionsTracer` instance). This is due to a mismatch between between taking the growth factor once at the galaxy distance and distance to the lensing kernel, vs. twice at galaxy redshift (they only agree exactly in the Limber case). Given that the RSD contribution is negligible for galaxy-galaxy lensing, this mismatch does not cause any problems in practice.
+- `PositionsTracer_Weyl_GGL` drops the argument `use_Pcb` from the parent class, thus enforcing the default value `use_Pcb = False`, meaning that the total matter power spectrum is always used.
 
 ### ShearTracer_IAOnly
 

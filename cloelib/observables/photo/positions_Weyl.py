@@ -74,7 +74,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
         else:
             raise AttributeError(
                 "The perturbations object must have a 'z_ini' attribute for Weyl calculations. "
-                "Please ensure that the perturbations object is an instance of WeylPerturbations."
+                "Please ensure that the perturbations object is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Get sigma8 at z_ini
@@ -85,7 +85,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
             raise AttributeError(
                 "The perturbations object must have a callable 'sigma8_zini' method "
                 "for Weyl calculations. Please ensure that the perturbations object "
-                "is an instance of WeylPerturbations."
+                "is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Get function growth_since_zini from perturbations object
@@ -97,7 +97,7 @@ class PositionsTracer_Weyl_GC(PositionsTracer):
             raise AttributeError(
                 "The perturbations object must have a callable 'growth_since_zini' method "
                 "for Weyl calculations. Please ensure that the perturbations object "
-                "is an instance of WeylPerturbations."
+                "is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd
@@ -199,7 +199,7 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
         else:
             raise AttributeError(
                 "The perturbations object must have a 'z_ini' attribute for Weyl calculations. "
-                "Please ensure that the perturbations object is an instance of WeylPerturbations."
+                "Please ensure that the perturbations object is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Get sigma8 at z_ini
@@ -210,7 +210,7 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
             raise AttributeError(
                 "The perturbations object must have a callable 'sigma8_zini' method "
                 "for Weyl calculations. Please ensure that the perturbations object "
-                "is an instance of WeylPerturbations."
+                "is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Get function growth_since_zini from perturbations object
@@ -222,7 +222,7 @@ class PositionsTracer_Weyl_GGL(PositionsTracer):
             raise AttributeError(
                 "The perturbations object must have a callable 'growth_since_zini' method "
                 "for Weyl calculations. Please ensure that the perturbations object "
-                "is an instance of WeylPerturbations."
+                "is an instance of WeylLinearPerturbations or WeylNonLinearPerturbations."
             )
 
         # Beyond-Limber RSD kernel with the same growth factor as get_window_rsd

@@ -647,6 +647,14 @@ def _check_weyl_pair(tracer1, tracer2) -> None:
                 "PositionsTracer_Weyl_GGL can only be combined with a ShearTracer "
                 f"(not a subclass of it), got {type(b).__name__}."
             )
+        if (
+            isinstance(a, PositionsTracer_Weyl_GGL)
+            and b.perturbations is not a.perturbations
+        ):
+            raise ValueError(
+                "The ShearTracer combined with PositionsTracer_Weyl_GGL must use the "
+                "same perturbations object."
+            )
 
 
 class _WindowCache:

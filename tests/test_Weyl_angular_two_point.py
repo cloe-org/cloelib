@@ -6,14 +6,14 @@ the growth is scale-independent, and a small fake T-tilde dataset as in
 `test_nonlimber_cl.py`: the beyond-Limber checks compare two calculations on
 the same matrices, so the matrices need not be physical.
 
-With zero galaxy and magnification bias only RSD contributes, and the Weyl
-beyond-Limber Cl (linear spectra at z_ini, kernels times the growth since
-z_ini) must equal the standard one (linear spectra at z), since in linear
-theory T(k, z) = T(k, z_ini) D(z) / D(z_ini). The Limber RSD Cl do not match
-exactly: the extended-Limber window is a second difference of the source in
-chi, and the Weyl growth factor sits inside it (with the source) while the
-standard growth sits outside it (in P(z)), so they differ by terms in
-dD/dchi at every ell (a few per cent of the RSD x RSD term here).
+- The Weyl GC and GGL tracers with RSD produce finite Cl of the expected shape,
+  in Limber and beyond-Limber.
+- With zero galaxy and magnification bias (RSD only), the Weyl RSD Cl match the
+  standard ones: for GC in Limber and beyond-Limber, for GGL in Limber.
+- PositionsTracer x ShearTracer with NLA equals the sum of the lensing-only and
+  the ShearTracer_IAOnly Cl.
+- AngularTwoPoint refuses the Weyl tracers outside their intended pairs, and a
+  Weyl GGL x ShearTracer pair gives the same Cl in either order.
 """
 
 import jax
@@ -210,7 +210,7 @@ def test_weyl_gc_rsd_limber_matches_standard(weyl, nonlinear):
     cl = {}
     for label, g in (("weyl", _weyl_gc(weyl)), ("std", _standard(nonlinear))):
         cl[label] = AngularTwoPoint(g, g).get_Cl_tensor(ells, None, KS)
-    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=1e-2)
+    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=5e-3)
 
 
 def test_weyl_ggl_rsd_limber_matches_standard(weyl, nonlinear):
@@ -224,7 +224,7 @@ def test_weyl_ggl_rsd_limber_matches_standard(weyl, nonlinear):
     ):
         shear = ShearTracer(perturbations, _dndz(), Z_TRACER, SHEAR, ia_model=None)
         cl[label] = AngularTwoPoint(positions, shear).get_Cl_tensor(ells, None, KS)
-    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=1e-2)
+    np.testing.assert_allclose(cl["weyl"], cl["std"], rtol=5e-3)
 
 
 @pytest.mark.parametrize("ell_nonlimber_max", [None, float(FAKE_ELLS[1])])
@@ -283,4 +283,21 @@ def test_weyl_tracer_forbidden_pairs(weyl, nonlinear, name1, name2):
     ells = jnp.array([100.0, 500.0])
     for t1, t2 in ((tracers[name1], tracers[name2]), (tracers[name2], tracers[name1])):
         with pytest.raises(ValueError, match="can only be combined"):
+            AngularTwoPoint(t1, t2).get_Cl(ells, None, KS)
+
+
+def test_weyl_ggl_tracer_order(weyl, nonlinear):
+    """Weyl GGL x ShearTracer: the same Cl in either order with a shared Weyl
+    perturbations object, and an error with a standard one (which would give
+    P(z) instead of P(z_ini) when the shear tracer comes first)."""
+    ggl = _weyl_ggl(weyl)
+    ells = jnp.array([100.0, 500.0])
+    shear = ShearTracer(weyl, _dndz(), Z_TRACER, SHEAR, ia_model=None)
+    cl_12 = AngularTwoPoint(ggl, shear).get_Cl_tensor(ells, None, KS)
+    cl_21 = AngularTwoPoint(shear, ggl).get_Cl_tensor(ells, None, KS)
+    np.testing.assert_allclose(cl_21, jnp.swapaxes(cl_12, 1, 2), rtol=1e-10)
+
+    shear_std = ShearTracer(nonlinear, _dndz(), Z_TRACER, SHEAR, ia_model=None)
+    for t1, t2 in ((ggl, shear_std), (shear_std, ggl)):
+        with pytest.raises(ValueError, match="same perturbations object"):
             AngularTwoPoint(t1, t2).get_Cl(ells, None, KS)

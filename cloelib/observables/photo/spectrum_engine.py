@@ -74,7 +74,11 @@ def _is_known_linear_perturbations(perturbations) -> bool:
     is what actually distinguishes the two conventions.
     """
     name = type(perturbations).__name__
-    return name.endswith("LinearPerturbations") and "NonLinear" not in name
+    if name.endswith("LinearPerturbations") and "NonLinear" not in name:
+        return True
+    # CosmoPower-JAX linear emulators are nested classes named `Linear`
+    # (e.g. CosmoPowerJAXLCDMRunningIndexPerturbations.Linear).
+    return any(c.__name__ == "_CosmoPowerLinear" for c in type(perturbations).__mro__)
 
 
 def linear_source(perturbations) -> Optional[Perturbations]:

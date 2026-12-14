@@ -265,3 +265,22 @@ def test_ia_only_completes_lensing_only(
 
     assert not np.allclose(ia, 0.0)
     np.testing.assert_allclose(lensing + ia, full, rtol=1e-10, atol=1e-30)
+
+
+@pytest.mark.parametrize(
+    ("name1", "name2"), [("weyl_gc", "positions"), ("weyl_ggl", "ia_only")]
+)
+def test_weyl_tracer_forbidden_pairs(weyl, nonlinear, name1, name2):
+    """get_Cl refuses the Weyl tracers outside their intended pairs, in either
+    order. The allowed pairs run in the other tests."""
+    args = (weyl, _dndz(), Z_TRACER, SHEAR)
+    tracers = {
+        "weyl_gc": _weyl_gc(weyl),
+        "weyl_ggl": _weyl_ggl(weyl),
+        "positions": _positions_with_bias(nonlinear),
+        "ia_only": ShearTracer_IAOnly(*args, ia_model="NLA"),
+    }
+    ells = jnp.array([100.0, 500.0])
+    for t1, t2 in ((tracers[name1], tracers[name2]), (tracers[name2], tracers[name1])):
+        with pytest.raises(ValueError, match="can only be combined"):
+            AngularTwoPoint(t1, t2).get_Cl(ells, None, KS)

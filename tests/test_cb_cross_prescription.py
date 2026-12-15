@@ -82,8 +82,32 @@ EXPECTED = {
 }
 
 
-def _declared_prescriptions(path):
-    """`{qualname: declared value}` for every class of `path` defining
+def _walk_classes(node, prefix):
+    for child in node.body:
+        if not isinstance(child, ast.ClassDef):
+            continue
+        qualname = prefix + child.name
+        yield qualname, child
+        yield from _walk_classes(child, qualname + ".")
+
+
+def _declaration(cls):
+    for n in cls.body:
+        if isinstance(n, ast.Assign) and [ast.unparse(t) for t in n.targets] == [
+            "cb_cross_prescription"
+        ]:
+            return ast.unparse(n.value)
+        if (
+            isinstance(n, ast.FunctionDef)
+            and n.name == "cb_cross_prescription"
+            and "property" in [ast.unparse(d) for d in n.decorator_list]
+        ):
+            return PROPERTY
+    return None
+
+
+def _declared_prescriptions(paths):
+    """`{file name: {qualname: declared value}}` for every class defining
     `matter_power_spectrum_cb`, the value being the name assigned to its
     `cb_cross_prescription` class attribute, `PROPERTY` if it is a property
     (e.g. delegating to a baseline backend), `None` if not declared.
@@ -91,59 +115,37 @@ def _declared_prescriptions(path):
     Classes with base classes (the `Perturbations` Protocol, the baryon
     `Combined` wrapper, subclasses of a backend) are skipped: they inherit
     the declaration. A shared base that leaves the declaration to its direct
-    subclasses in the same file (e.g. `_CosmoPowerLinear`/`_CosmoPowerNonLinear`)
-    is replaced by those subclasses.
+    subclasses (e.g. `_CosmoPowerLinear`/`_CosmoPowerNonLinear`, or the CLASS
+    family wrappers) is replaced by those subclasses, which may live in
+    other files.
     """
-    classes = {}
-
-    def walk(node, prefix):
-        for child in node.body:
-            if not isinstance(child, ast.ClassDef):
-                continue
-            qualname = prefix + child.name
-            classes[qualname] = child
-            walk(child, qualname + ".")
-
-    def declaration(cls):
-        for n in cls.body:
-            if isinstance(n, ast.Assign) and [ast.unparse(t) for t in n.targets] == [
-                "cb_cross_prescription"
-            ]:
-                return ast.unparse(n.value)
-            if (
-                isinstance(n, ast.FunctionDef)
-                and n.name == "cb_cross_prescription"
-                and "property" in [ast.unparse(d) for d in n.decorator_list]
-            ):
-                return PROPERTY
-        return None
-
-    walk(ast.parse(path.read_text()), "")
+    classes = [
+        (path.name, qualname, node)
+        for path in paths
+        for qualname, node in _walk_classes(ast.parse(path.read_text()), "")
+    ]
     found = {}
-    for qualname, cls in classes.items():
+    for file_name, qualname, cls in classes:
         methods = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}
         if "matter_power_spectrum_cb" not in methods or cls.bases:
             continue
-        value = declaration(cls)
-        subclasses = {
-            sub_qualname: sub_value
-            for sub_qualname, sub in classes.items()
+        value = _declaration(cls)
+        subclasses = [
+            (sub_file, sub_qualname, sub_value)
+            for sub_file, sub_qualname, sub in classes
             if cls.name in [ast.unparse(b) for b in sub.bases]
-            and (sub_value := declaration(sub)) is not None
-        }
+            and (sub_value := _declaration(sub)) is not None
+        ]
         if value is None and subclasses:
-            found.update(subclasses)
+            for sub_file, sub_qualname, sub_value in subclasses:
+                found.setdefault(sub_file, {})[sub_qualname] = sub_value
         else:
-            found[qualname] = value
+            found.setdefault(file_name, {})[qualname] = value
     return found
 
 
 def test_every_cb_backend_declares_its_prescription():
-    declared = {
-        path.name: classes
-        for path in sorted(COSMOLOGY_DIR.glob("*.py"))
-        if (classes := _declared_prescriptions(path))
-    }
+    declared = _declared_prescriptions(sorted(COSMOLOGY_DIR.glob("*.py")))
     assert declared == EXPECTED
 
 

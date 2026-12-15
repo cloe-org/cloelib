@@ -35,16 +35,18 @@ def class_background_instance(scope="module"):
     return class_instance
 
 
-def test_class_background_required_methods():
+def test_class_background_required_methods(class_background_instance):
     """Test that all required methods are present."""
     methods_required = {
         name
         for name, value in Background.__dict__.items()
         if callable(value) and not name.startswith("_")
     }
-    contents = CLASSBackground.__dict__.items()
     methods_found = {
-        name for name, value in contents if callable(value) and not name.startswith("_")
+        name
+        for name in dir(class_background_instance)
+        if callable(getattr(class_background_instance, name))
+        and not name.startswith("_")
     }
     assert methods_required <= methods_found
 

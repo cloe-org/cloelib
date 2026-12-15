@@ -70,6 +70,11 @@ jax_cache/
 # Data and binaries
 */data/*
 *.dat
+# ReACT comparison tables used by tests/test_ReACTEmu.py. The README in
+# this directory is tracked, so the download helper treats the folder as
+# already present and never fetches these files in CI.
+!tests/validation_data/fR_validation_data.dat
+!tests/validation_data/dgp_validation_data.dat
 *.fits
 %.hdf5
 *.h5

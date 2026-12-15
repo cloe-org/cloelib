@@ -25,7 +25,10 @@ dependencies = [
     "scipy>1.14",
     "pytest",
     "pytest-cov",
-    "ty",
+    # ty 0.0.97 renamed unresolved-import and warns on the old name, which
+    # fails tests/test_perturbations_interface.py. The pre-commit hook is
+    # still ty 0.0.80 and does not accept the new name.
+    "ty>=0.0.80,<0.0.97",
     "pyinstrument",
     "cosmolib"
 ]

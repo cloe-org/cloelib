@@ -16,22 +16,28 @@ from pathlib import Path
 # -------------------------------
 
 VALIDATION_URL = "https://drive.google.com/uc?id=16IftTSG1g7bVGhaajWJPSAln06XVOijI"
+VALIDATION_FILES = ("fR_validation_data.dat", "dgp_validation_data.dat")
 
 
 def ensure_validation_data() -> Path:
-    """Download & extract validation_data.zip into the same directory as this test file."""
+    """Return ``tests/validation_data``, downloading the zip when a table is missing.
+
+    The directory can already exist because ``README.rtf`` is tracked while
+    ``*.dat`` used to be gitignored. Presence of the directory is not enough.
+    """
     here = Path(__file__).parent
     zip_path = here / "validation_data.zip"
     extract_dir = here  # extract right here, so we get here/validation_data/...
+    data_dir = extract_dir / "validation_data"
 
-    if not (extract_dir / "validation_data").exists():
+    if any(not (data_dir / name).is_file() for name in VALIDATION_FILES):
         if not zip_path.exists():
             print(f"Downloading validation dataset from {VALIDATION_URL} → {zip_path}")
             urllib.request.urlretrieve(VALIDATION_URL, zip_path)
         with zipfile.ZipFile(zip_path, "r") as zf:
             zf.extractall(extract_dir)
 
-    return extract_dir / "validation_data"
+    return data_dir
 
 
 # -------------------------------

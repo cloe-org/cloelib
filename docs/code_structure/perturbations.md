@@ -498,9 +498,46 @@ nl = CosmoPowerJAXLCDMPerturbations.NonLinearHalofit(
 )
 ```
 
+#### JIT compilation and gradients
+
+Prediction, spectrum extension (`logk2` in k, `power_law` in z) and bilinear interpolation in z and k all run in JAX, so the classes can be built and queried inside `jax.jit` and differentiated.
+
+Construct the background and perturbations inside the function to differentiate, using a background that preserves tracers, such as `JAXBackground`.
+The cosmological parameters and the query redshifts and wavenumbers can be traced.
+The construction redshifts (a strictly increasing NumPy array), the cosmology family, the nonlinear prescription and `N_mnu` set the shapes of the P(k) tables, so they must be fixed.
+For flat-only families, `Omega_k0` must be a fixed 0.
+
+```python
+import jax
+import jax.numpy as jnp
+import numpy as np
+from cloelib.cosmology.jax_cosmology import JAXBackground
+from cloelib.cosmology.cosmopower_jax_cosmology import CosmoPowerJAXLCDMPerturbations
+
+# Fixed construction and query grids; query grids can also be function arguments.
+zs = np.linspace(0, 6, 241)
+ks = np.geomspace(1e-4, 500, 128)
+
+def summary(ombh2):
+    h = 0.674
+    bg = JAXBackground(
+        H0=100*h, Omega_b0=ombh2/h**2, Omega_cdm0=0.12/h**2,
+        Omega_k0=0., As=2.1e-9, ns=0.965, mnu=0.06, N_mnu=1,
+        w0=-1., wa=0., gamma_MG=0.55,
+    )
+    p = CosmoPowerJAXLCDMPerturbations.NonLinear(
+        bg, None, zs, log10TAGN=7.8,
+    )
+    return jnp.log(p.matter_power_spectrum(zs, ks)).sum()
+
+value, derivative = jax.jit(jax.value_and_grad(summary))(0.0224)
+```
+
+`Pk`, `Pk_cb`, `sigma8`, `fsigma8` and the evaluation methods return JAX arrays; `Pk_interp` and `Pk_cb_interp` are interpax-based callables taking `(zs, ks)`.
+
 #### Parameter ranges
 
-Inputs are validated against a single global guardrail (`CP_EMULATOR_BOUNDS`); a parameter outside its range raises `ValueError`. The redshift `z` is not bounds-checked (it is clipped to the training range and extrapolated; z=0 is always added to the emulator grid, so σ₈(z=0) and the D(z=0)=1 normalisation are exact even when the requested redshifts start above zero). These global bounds are deliberately loose — each emulator's actual training box is tighter and varies by family.
+Concrete inputs are validated against a single global guardrail (`CP_EMULATOR_BOUNDS`); a concrete parameter outside its range raises `ValueError`. Traced values are not bounds-checked, following `JAXBackground`'s convention; enforce training-box priors before calling a compiled function. The redshift `z` is not bounds-checked (it is clipped to the training range and extrapolated; z=0 is always added to the emulator grid, so σ₈(z=0) and the D(z=0)=1 normalisation are exact even when the requested redshifts start above zero). These global bounds are deliberately loose — each emulator's actual training box is tighter and varies by family.
 
 | Parameter | Enforced range | Applies to            |
 | --------- | -------------- | --------------------- |

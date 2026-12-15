@@ -1,5 +1,6 @@
 import pytest
 import numpy as np
+import jax
 import importlib.util
 
 HAS_COSMOPOWER_JAX = importlib.util.find_spec("cosmopower_jax") is not None
@@ -441,7 +442,7 @@ def test_w0wa_linear_power_spectrum(background_w0wa, z_array, k_array):
 
     pk = emulator.matter_power_spectrum(z_array[0], k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert pk.shape[0] == len(k_array)
     assert np.all(pk > 0), "Power spectrum must be positive"
     assert np.all(np.isfinite(pk)), "Power spectrum must be finite"
@@ -479,9 +480,9 @@ def test_w0wa_linear_sigma8(background_w0wa, z_array):
     sigma8_0 = emulator.sigma8_0()
     growth_rate = emulator.growth_rate()
 
-    assert isinstance(sigma8_0, (float, np.floating))
+    assert isinstance(sigma8_0, jax.Array)
     assert sigma8_0 > 0
-    assert isinstance(growth_rate, np.ndarray)
+    assert isinstance(growth_rate, jax.Array)
     assert np.all(growth_rate > 0)
     assert len(growth_rate) == len(z_array)
 
@@ -493,7 +494,7 @@ def test_w0wa_pcb_linear(background_w0wa, z_array, k_array):
 
     pk_cb = emulator.matter_power_spectrum_cb(0.0, k_array)[0, :]
 
-    assert isinstance(pk_cb, np.ndarray)
+    assert isinstance(pk_cb, jax.Array)
     assert np.all(pk_cb > 0)
     assert pk_cb.shape[0] == len(k_array)
     # Linear provides sigma8 and fsigma8
@@ -526,7 +527,7 @@ def test_w0wa_linear_1mass_power_spectrum(background_w0wa_1mass, z_array, k_arra
 
     pk = emulator.matter_power_spectrum(z_array[0], k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert pk.shape[0] == len(k_array)
     assert np.all(pk > 0), "Power spectrum must be positive"
     assert np.all(np.isfinite(pk)), "Power spectrum must be finite"
@@ -539,7 +540,7 @@ def test_w0wa_linearcb_1mass_power_spectrum(background_w0wa_1mass, z_array, k_ar
 
     pk_cb = emulator.matter_power_spectrum_cb(0.0, k_array)[0, :]
 
-    assert isinstance(pk_cb, np.ndarray)
+    assert isinstance(pk_cb, jax.Array)
     assert np.all(pk_cb > 0)
     assert pk_cb.shape[0] == len(k_array)
 
@@ -583,7 +584,7 @@ def test_w0wa_linear_3degen_power_spectrum(background_w0wa_3degen, z_array, k_ar
 
     pk = emulator.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert np.all(pk > 0)
     assert np.all(np.isfinite(pk))
 
@@ -630,7 +631,7 @@ def test_w0wa_nonlinear_power_spectrum(background_w0wa, z_array, k_array):
 
     pk_nl = nonlinear.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk_nl, np.ndarray)
+    assert isinstance(pk_nl, jax.Array)
     assert np.all(pk_nl > 0)
     assert np.all(np.isfinite(pk_nl))
 
@@ -670,9 +671,9 @@ def test_w0wa_nonlinear_sigma8(background_w0wa, z_array):
     sigma8_0 = nonlinear.sigma8_0()
     growth_rate = nonlinear.growth_rate()
 
-    assert isinstance(sigma8_0, (float, np.floating))
+    assert isinstance(sigma8_0, jax.Array)
     assert sigma8_0 > 0
-    assert isinstance(growth_rate, np.ndarray)
+    assert isinstance(growth_rate, jax.Array)
     assert np.all(growth_rate > 0)
 
 
@@ -704,7 +705,7 @@ def test_wcdm_linear_power_spectrum(background_wcdm, z_array, k_array):
 
     pk = emulator.matter_power_spectrum(1.0, k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert np.all(pk > 0)
     assert np.all(np.isfinite(pk))
     # Check sigma8 attributes
@@ -746,7 +747,7 @@ def test_wcdm_linear_1mass_power_spectrum(background_wcdm_1mass, z_array, k_arra
 
     pk = emulator.matter_power_spectrum(1.0, k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert np.all(pk > 0)
     assert np.all(np.isfinite(pk))
 
@@ -828,7 +829,7 @@ def test_lcdm_linear_power_spectrum(background_lcdm, z_array, k_array):
 
     pk = emulator.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert np.all(pk > 0)
     assert pk.shape[0] == len(k_array)
     # Check sigma8 attributes
@@ -856,9 +857,9 @@ def test_lcdm_linear_sigma8(background_lcdm, z_array):
     sigma8_0 = emulator.sigma8_0()
     growth_rate = emulator.growth_rate()
 
-    assert isinstance(sigma8_0, (float, np.floating))
+    assert isinstance(sigma8_0, jax.Array)
     assert sigma8_0 > 0
-    assert isinstance(growth_rate, np.ndarray)
+    assert isinstance(growth_rate, jax.Array)
     assert np.all(growth_rate > 0)
 
 
@@ -894,7 +895,7 @@ def test_lcdm_linear_1mass_power_spectrum(background_lcdm_1mass, z_array, k_arra
 
     pk = emulator.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert np.all(pk > 0)
     assert pk.shape[0] == len(k_array)
 
@@ -985,7 +986,7 @@ def test_lcdm_nonlinear_power_spectrum(background_lcdm, z_array, k_array):
 
     pk_nl = nonlinear.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk_nl, np.ndarray)
+    assert isinstance(pk_nl, jax.Array)
     assert np.all(pk_nl > 0)
     assert np.all(np.isfinite(pk_nl))
 
@@ -1178,7 +1179,7 @@ def test_w0wa_nonlinear_1mass(background_w0wa_1mass, z_array, k_array):
 
     pk_nl = nonlinear.matter_power_spectrum(0.0, k_array)[0, :]
 
-    assert isinstance(pk_nl, np.ndarray)
+    assert isinstance(pk_nl, jax.Array)
     assert np.all(pk_nl > 0)
     assert np.all(np.isfinite(pk_nl))
     assert hasattr(nonlinear, "sigma8")
@@ -1448,7 +1449,7 @@ def test_curvature_linear_power_spectrum(background_curvature, z_array, k_array)
 
     pk = emulator.matter_power_spectrum(z_array[0], k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert pk.shape[0] == len(k_array)
     assert np.all(pk > 0)
     assert np.all(np.isfinite(pk))
@@ -1552,7 +1553,7 @@ def test_running_linear_power_spectrum(background_running, z_array, k_array):
 
     pk = emulator.matter_power_spectrum(z_array[0], k_array)[0, :]
 
-    assert isinstance(pk, np.ndarray)
+    assert isinstance(pk, jax.Array)
     assert pk.shape[0] == len(k_array)
     assert np.all(pk > 0)
     assert np.all(np.isfinite(pk))

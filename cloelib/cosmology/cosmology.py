@@ -509,7 +509,7 @@ def growth_rate_on_redshifts(
     f_grid: npt.ArrayLike,
     zs: Optional[npt.ArrayLike] = None,
     ks: Optional[npt.ArrayLike] = None,
-) -> np.ndarray:
+) -> T:
     """Evaluate a tabulated, scale-independent growth rate following `Perturbations.growth_rate`.
 
     Used by implementations that compute the growth rate on their own
@@ -524,14 +524,16 @@ def growth_rate_on_redshifts(
         ks (Optional[array_like]): Wavenumbers used to broadcast the growth rate.
 
     Returns:
-        np.ndarray: The growth rate, with shape (nz,) if `ks` is None and
-        (nz, nk) otherwise.
+        np.ndarray or jax.Array: The growth rate, a JAX array when `f_grid`
+        or `zs` is one, with shape (nz,) if `ks` is None and (nz, nk) otherwise.
     """
-    f = np.asarray(f_grid)
+    # JAX inputs, traced or not, stay in JAX; NumPy inputs stay in NumPy.
+    xp = jnp if any(isinstance(a, jnp.ndarray) for a in (f_grid, zs)) else np
+    f = xp.asarray(f_grid)
     if zs is not None:
-        z = np.asarray(z_grid)
-        order = np.argsort(z)
-        f = np.interp(np.atleast_1d(np.asarray(zs, dtype=float)), z[order], f[order])
+        z = xp.asarray(z_grid)
+        order = xp.argsort(z)
+        f = xp.interp(xp.atleast_1d(xp.asarray(zs, dtype=float)), z[order], f[order])
     if ks is None:
         return f
-    return np.tile(f[:, None], (1, np.size(ks)))
+    return xp.tile(f[:, None], (1, xp.size(ks)))

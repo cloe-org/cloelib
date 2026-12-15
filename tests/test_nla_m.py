@@ -237,6 +237,49 @@ def test_nla_m_collapses_to_nla_when_bins_identical(cosmo_setup):
     )
 
 
+def test_nla_cross_nla_m_is_c1_c1_pdd(cosmo_setup):
+    """Cross-correlating NLA with NLA-M is allowed and gives
+    C1_NLA^i * C1_NLA-M^j * P_dd: both amplitudes are in the kernels and the
+    engine integrates the plain matter spectrum (legacy engine).
+
+    Checked against NLA x NLA, with the second NLA tracer equal to the NLA-M
+    one (uniform A1, EtaIA = 0), in both tracer orders. The first NLA tracer
+    has a different amplitude and EtaIA != 0, so the two sides differ."""
+    perturbations, z = cosmo_setup
+    dndz = _dndz(2, z)
+    A1 = 1.3
+    nla = ShearTracer(
+        perturbations=perturbations,
+        dndz=dndz,
+        z=z,
+        nuisance_params=_shear_nuisance(2, AIA=0.8),
+        ia_model="NLA",
+    )
+    nla_m = _nla_m_tracer(perturbations, dndz, z, 2, [13.5] * 2, [1.0] * 2, alphaM=A1)
+    nla_like_nla_m = ShearTracer(
+        perturbations=perturbations,
+        dndz=dndz,
+        z=z,
+        nuisance_params=_shear_nuisance(2, AIA=A1, EtaIA=0.0),
+        ia_model="NLA",
+    )
+    assert not needs_generalized_engine(
+        nla.get_contributions(), nla_m.get_contributions()
+    )
+
+    ells = np.logspace(1.0, np.log10(200), 6)
+    ks = np.asarray(perturbations.k)
+    for cross, reference in (
+        ((nla, nla_m), (nla, nla_like_nla_m)),
+        ((nla_m, nla), (nla_like_nla_m, nla)),
+    ):
+        np.testing.assert_allclose(
+            np.asarray(AngularTwoPoint(*cross).get_Cl_tensor(ells, 0, ks)),
+            np.asarray(AngularTwoPoint(*reference).get_Cl_tensor(ells, 0, ks)),
+            rtol=1e-10,
+        )
+
+
 def test_nla_m_f_r_zero_switches_off_bin(cosmo_setup):
     """f_r^i multiplies the whole amplitude of
     bin i, so f_r = 0 must give an identically zero IA kernel for that bin

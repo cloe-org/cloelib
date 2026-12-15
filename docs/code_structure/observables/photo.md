@@ -151,6 +151,9 @@ tracer = ShearTracer(
 )
 ```
 
+An NLA-M tracer can be cross-correlated with an NLA tracer: both amplitudes
+are in the kernels, so the II term is `C1_NLA^i * C1_NLA-M^j * P_dd`.
+
 **Per-bin IA amplitude (TATT-M)**: `ia_model="TATT-M"` switches to TATT-M
 (Herle et al. 2026, arXiv:2601.15851), a generalization of TATT where the
 IA amplitude (C1/C2/C1delta) is tied to each tomographic bin's halo mass

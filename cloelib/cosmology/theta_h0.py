@@ -69,7 +69,14 @@ def _neutrino_matter_fraction(z, mnu):
 
 
 def _zstar_at_H0(
-    H0, omch2, ombh2, omega_k=0.0, mnu=0.06, TCMB=2.7255, nnu=3.044, num_massive_neutrinos=1
+    H0,
+    omch2,
+    ombh2,
+    omega_k=0.0,
+    mnu=0.06,
+    TCMB=2.7255,
+    nnu=3.044,
+    num_massive_neutrinos=1,
 ):
     """Last-scattering redshift at fixed H0.
 
@@ -98,7 +105,9 @@ def _zstar_at_H0(
     return float(zstar)
 
 
-def _distance_terms(H0, z_grid, omch2, ombh2, mnu=0.06, omega_k=0.0, TCMB=2.7255, nnu=3.044):
+def _distance_terms(
+    H0, z_grid, omch2, ombh2, mnu=0.06, omega_k=0.0, TCMB=2.7255, nnu=3.044
+):
     """Parts of ``E^2(z)`` that do not depend on the dark-energy density."""
     h = H0 / 100.0
     H0mpc = h / C_KM_S_MPC
@@ -132,7 +141,15 @@ def _chi_on_grid(z_grid, de_density_factor, H0mpc, omega_de, matter_radiation):
 
 
 def _comoving_distance_to_zstar(
-    H0, z_star_array, de_density_factor, omch2, ombh2, mnu=0.06, omega_k=0.0, TCMB=2.7255, nnu=3.044
+    H0,
+    z_star_array,
+    de_density_factor,
+    omch2,
+    ombh2,
+    mnu=0.06,
+    omega_k=0.0,
+    TCMB=2.7255,
+    nnu=3.044,
 ):
     H0mpc, omega_de, matter_radiation = _distance_terms(
         H0, z_star_array, omch2, ombh2, mnu, omega_k, TCMB, nnu
@@ -194,7 +211,11 @@ def equivalent_constant_w(
         raise ValueError("redshift is above z*")
     z_grid = np.unique(np.concatenate((_z_grid_to_zstar(zstar), redshifts)))
     de_factor = np.asarray(de_density(z_grid), dtype=float)
-    if de_factor.shape != z_grid.shape or not np.isfinite(de_factor).all() or np.any(de_factor <= 0.0):
+    if (
+        de_factor.shape != z_grid.shape
+        or not np.isfinite(de_factor).all()
+        or np.any(de_factor <= 0.0)
+    ):
         raise ValueError("dark-energy density is not finite and positive")
 
     H0mpc, omega_de, matter_radiation = _distance_terms(
@@ -326,7 +347,11 @@ def theta_to_H0(
     # f_DE does not depend on H0. Reject a broken history before the CAMB call.
     z_check = _z_grid_to_zstar(1200.0)
     de_check = np.asarray(de_density(z_check), dtype=float)
-    if de_check.shape != z_check.shape or not np.isfinite(de_check).all() or np.any(de_check <= 0.0):
+    if (
+        de_check.shape != z_check.shape
+        or not np.isfinite(de_check).all()
+        or np.any(de_check <= 0.0)
+    ):
         raise ValueError("dark-energy density is not finite and positive")
 
     zstar, rstar = _camb_recombination_at_theta(
@@ -363,10 +388,11 @@ def theta_to_H0(
         residual_hi = theta_residual(hi)
     except ValueError:
         raise
-    if not (np.isfinite(residual_lo) and np.isfinite(residual_hi)) or residual_lo * residual_hi > 0.0:
+    if (
+        not (np.isfinite(residual_lo) and np.isfinite(residual_hi))
+        or residual_lo * residual_hi > 0.0
+    ):
         raise ValueError(
             f"no H0 root inside ({lo}, {hi}); residuals are {residual_lo}, {residual_hi}"
         )
     return float(brentq(theta_residual, lo, hi, maxiter=50))
-
-

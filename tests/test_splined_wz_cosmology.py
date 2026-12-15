@@ -36,7 +36,10 @@ COSMO = {
 
 def _quad_fde(z, z_i, w_i):
     """``f_DE`` from integrating the continuous spline, anchored at ``z = 0``."""
-    integrand = lambda zp: (1.0 + float(w_of_z(zp, z_i, w_i))) / (1.0 + zp)
+
+    def integrand(zp):
+        return (1.0 + float(w_of_z(zp, z_i, w_i))) / (1.0 + zp)
+
     return np.exp(3.0 * quad(integrand, 0.0, float(z), epsabs=1e-10)[0])
 
 
@@ -83,7 +86,9 @@ def test_density_integral_is_anchored_and_matches_constant_w():
     )
     # Same anchor as cumulative_trapezoid of the sampled integrand.
     w_grid = np.asarray(w_of_z(z, Z_I, W_I), dtype=float)
-    trap = np.exp(3.0 * cumulative_trapezoid((1.0 + w_grid) / (1.0 + z), z, initial=0.0))
+    trap = np.exp(
+        3.0 * cumulative_trapezoid((1.0 + w_grid) / (1.0 + z), z, initial=0.0)
+    )
     np.testing.assert_allclose(sampled, trap, rtol=0.0, atol=1e-12)
 
 
@@ -98,7 +103,8 @@ def test_background_uses_an_integral_from_redshift_zero():
     reference = np.array(
         [
             quad(
-                lambda zp: 1.0 / np.sqrt(lcdm.Omega_m0 * (1.0 + zp) ** 3 + (1.0 - lcdm.Omega_m0)),
+                lambda zp: 1.0
+                / np.sqrt(lcdm.Omega_m0 * (1.0 + zp) ** 3 + (1.0 - lcdm.Omega_m0)),
                 0.0,
                 float(zi),
                 epsabs=1e-10,
@@ -121,7 +127,9 @@ def test_background_uses_an_integral_from_redshift_zero():
     # to include z = 0.
     h_zs = np.linspace(0.0, 1.8, 20)
     fde = get_de_density(h_zs, Z_I, W_I)
-    e = np.sqrt(background.Omega_m0 * (1.0 + h_zs) ** 3 + (1.0 - background.Omega_m0) * fde)
+    e = np.sqrt(
+        background.Omega_m0 * (1.0 + h_zs) ** 3 + (1.0 - background.Omega_m0) * fde
+    )
     np.testing.assert_allclose(background.hubble_parameter(h_zs), e * COSMO["H0"])
     # A different knot moves H(z) and the comoving distance.
     other = _background(np.array([-1.4, -0.7, -1.2, -0.8]))
@@ -158,4 +166,6 @@ def test_growth_samples_follow_the_spline():
     d_flat = float(np.squeeze(flat.growth_factor(np.array([0.4]), ks)))
     d_tilted = float(np.squeeze(tilted.growth_factor(np.array([0.4]), ks)))
     assert abs(d_flat - d_tilted) > 1.0e-4
-    np.testing.assert_allclose(tilted.growth_factor(np.array([0.0]), ks), 1.0, atol=1e-6)
+    np.testing.assert_allclose(
+        tilted.growth_factor(np.array([0.0]), ks), 1.0, atol=1e-6
+    )

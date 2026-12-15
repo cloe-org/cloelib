@@ -14,7 +14,12 @@ T = TypeVar("T", bound=Union[jnp.ndarray, np.ndarray])
 class APDistortion:
     """Class to compute AP distortion parameters from cosmological background quantities."""
 
-    def __init__(self, background: Background, background_fiducial: Background, h_units: bool = False):
+    def __init__(
+        self,
+        background: Background,
+        background_fiducial: Background,
+        h_units: bool = False,
+    ):
         """
         Initialize the class instance.
 
@@ -39,11 +44,12 @@ class APDistortion:
             q_tr (np.ndarray): Transversal AP parameter
         """
         if self.h_units:
-            return self.background.angular_diameter_distance(
-                z
-                )*self.background.h / self.background_fiducial.angular_diameter_distance(
-                    z
-                    ) / self.background_fiducial.h
+            return (
+                self.background.angular_diameter_distance(z)
+                * self.background.h
+                / self.background_fiducial.angular_diameter_distance(z)
+                / self.background_fiducial.h
+            )
         else:
             return self.background.angular_diameter_distance(
                 z
@@ -62,9 +68,12 @@ class APDistortion:
             q_tr (np.ndarray): Parallel AP parameter
         """
         if self.h_units:
-            return self.background_fiducial.hubble_parameter(
-                z
-            ) / self.background.hubble_parameter(z) * self.background.h / self.background_fiducial.h
+            return (
+                self.background_fiducial.hubble_parameter(z)
+                / self.background.hubble_parameter(z)
+                * self.background.h
+                / self.background_fiducial.h
+            )
         else:
             return self.background_fiducial.hubble_parameter(
                 z

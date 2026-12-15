@@ -15,6 +15,7 @@ def get_z_bin_jax(z, zbin_edges):
     bin_idx = jnp.where(z >= zbin_edges[-1], last, bin_idx)
     return bin_idx
 
+
 @jit
 def interp1d_jax(x, xp, fp):
     """
@@ -245,7 +246,9 @@ def DE_D_derivatives(D, a, a_grid, w_vals, omega0):
 
 
 @jit
-def DE_fde_D_derivatives(D, a, fde_vals, omega0, zbin_edges, fde_transition, w0_transition):
+def DE_fde_D_derivatives(
+    D, a, fde_vals, omega0, zbin_edges, fde_transition, w0_transition
+):
     """Growth ODE for binned ``f_DE``, with the same ``z = 0`` cubic as the background.
 
     The cubic runs up to the centre of the first bin. ``w0_transition`` is
@@ -272,12 +275,21 @@ def DE_fde_D_derivatives(D, a, fde_vals, omega0, zbin_edges, fde_transition, w0_
     nbin = fde_vals.shape[0]
     for k in range(1, nbin):
         zedge = zbin_edges[k]
-        half = 0.5 * fde_transition * jnp.minimum(
-            zbin_edges[k] - zbin_edges[k - 1],
-            zbin_edges[k + 1] - zbin_edges[k],
+        half = (
+            0.5
+            * fde_transition
+            * jnp.minimum(
+                zbin_edges[k] - zbin_edges[k - 1],
+                zbin_edges[k + 1] - zbin_edges[k],
+            )
         )
         width = jnp.where(half > 0.0, 2.0 * half, 1.0)
-        inside = (fde_transition > 0.0) & (half > 0.0) & (z >= zedge - half) & (z < zedge + half)
+        inside = (
+            (fde_transition > 0.0)
+            & (half > 0.0)
+            & (z >= zedge - half)
+            & (z < zedge + half)
+        )
         xj = (z - (zedge - half)) / width
         sj = xj * xj * (3.0 - 2.0 * xj)
         dsdz = 6.0 * xj * (1.0 - xj) / width
@@ -293,6 +305,7 @@ def DE_fde_D_derivatives(D, a, fde_vals, omega0, zbin_edges, fde_transition, w0_
     dD1 = D2
     dD2 = -D2 / a * (3.0 + dlnH) + 1.5 * D1 / a**2 * Om
     return jnp.array([dD1, dD2])
+
 
 @jit
 def DE_fde_D_derivatives_spline(D, a, fde_vals, omega0, a_grid):
@@ -311,6 +324,7 @@ def DE_fde_D_derivatives_spline(D, a, fde_vals, omega0, a_grid):
     dD1 = D2
     dD2 = -D2 / a * (3.0 + dlnH) + 1.5 * D1 / a**2 * Om
     return jnp.array([dD1, dD2])
+
 
 @jit
 def D_derivatives_LCDM(D, a, omega0):
@@ -529,7 +543,9 @@ class w_a(MGrowth):
     def __init__(self, CosmoDict=None):
         super().__init__(CosmoDict)
 
-    def growth_parameters(self, a_grid, w_vals, use_fast=True, n_fine=512, mxstep=100000):
+    def growth_parameters(
+        self, a_grid, w_vals, use_fast=True, n_fine=512, mxstep=100000
+    ):
         """
         Computes growth parameters using optimized pre-computed integrals.
 
@@ -576,11 +592,19 @@ class w_a(MGrowth):
         f = self.aa * dDda / D
         return D[1:], f[1:]
 
+
 class fde_a(MGrowth):
     def __init__(self, CosmoDict=None):
         super().__init__(CosmoDict)
 
-    def growth_parameters(self, fde_vals, zbin_edges, fde_transition=0.0, w0_transition=-1.0, mxstep=100000):
+    def growth_parameters(
+        self,
+        fde_vals,
+        zbin_edges,
+        fde_transition=0.0,
+        w0_transition=-1.0,
+        mxstep=100000,
+    ):
         """
         Computes growth for binned f_DE(z).
 
@@ -686,7 +710,9 @@ class fde_a(MGrowth):
             E2_after = matter + (1.0 - omega0) * f_after
             # d delta/d tau scales as 1/H, and d tau/da scales as 1/H,
             # so dD/da scales as 1/H^2 = E2_before/E2_after.
-            scale = E2_before / E2_after # to reproduce MGCAMB's synchronous gauge #np.sqrt(E2_before / E2_after) original implementation
+            scale = (
+                E2_before / E2_after
+            )  # to reproduce MGCAMB's synchronous gauge #np.sqrt(E2_before / E2_after) original implementation
             y = jnp.array([float(y[0]), float(y[1]) * scale])
             a_now = np.nextafter(a_j, np.inf)
 
@@ -695,6 +721,7 @@ class fde_a(MGrowth):
         dDda = jnp.asarray(dD_out)
         f = self.aa * dDda / D
         return D[1:], f[1:]
+
 
 class fde_a_spline(MGrowth):
     def __init__(self, CosmoDict=None):
@@ -719,6 +746,7 @@ class fde_a_spline(MGrowth):
         D, dDda = D_sol.T
         f = self.aa * dDda / D
         return D[1:], f[1:]
+
 
 class mu_a(MGrowth):
     def __init__(self, CosmoDict=None):

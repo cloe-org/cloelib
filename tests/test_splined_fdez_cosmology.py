@@ -44,7 +44,10 @@ COSMO = {
 def _slope(z0, z_i, fde_i, w0, side="central"):
     """One-sided or central ``df_DE/dz`` from :func:`fde_of_z`."""
     dz = 1.0e-6
-    f = lambda z: float(fde_of_z(z, z_i, fde_i, w0_transition=w0))
+
+    def f(z):
+        return float(fde_of_z(z, z_i, fde_i, w0_transition=w0))
+
     if side == "left":
         return (1.5 * f(z0) - 2.0 * f(z0 - dz) + 0.5 * f(z0 - 2.0 * dz)) / dz
     if side == "right":
@@ -87,8 +90,12 @@ def test_ramp_matches_binned_cubic_and_fixes_origin():
     np.testing.assert_allclose(got, expected, rtol=0.0, atol=1e-12)
     assert float(fde_of_z(0.0, z_flat, f_flat, w0_transition=w0)) == pytest.approx(1.0)
     # df/dz(0) = 3(w0 + 1). w0=-0.7 -> 0.9.
-    np.testing.assert_allclose(_slope(0.0, z_flat, f_flat, w0), 3.0 * (w0 + 1.0), atol=1e-6)
-    np.testing.assert_allclose(_slope(z1, z_flat, f_flat, w0, side="left"), 0.0, atol=1e-6)
+    np.testing.assert_allclose(
+        _slope(0.0, z_flat, f_flat, w0), 3.0 * (w0 + 1.0), atol=1e-6
+    )
+    np.testing.assert_allclose(
+        _slope(z1, z_flat, f_flat, w0, side="left"), 0.0, atol=1e-6
+    )
 
 
 def test_w0_changes_only_the_ramp():
@@ -100,7 +107,9 @@ def test_w0_changes_only_the_ramp():
     high_b = fde_of_z(z_above, Z_WITH_ANCHOR, F_WITH_ANCHOR, w0_transition=-0.4)
     np.testing.assert_allclose(high_a, spl(z_above))
     np.testing.assert_allclose(high_b, spl(z_above))
-    assert not np.allclose(low, fde_of_z(z_below, Z_WITH_ANCHOR, F_WITH_ANCHOR, w0_transition=-0.4))
+    assert not np.allclose(
+        low, fde_of_z(z_below, Z_WITH_ANCHOR, F_WITH_ANCHOR, w0_transition=-0.4)
+    )
     # The ramp arrives flat, whatever slope the spline has just above z1.
     np.testing.assert_allclose(
         _slope(Z_FREE[0], Z_WITH_ANCHOR, F_WITH_ANCHOR, -0.4, side="left"),
@@ -198,6 +207,4 @@ def test_growth_samples_include_the_ramp():
     d_flat = float(np.squeeze(flat.growth_factor(np.array([0.3]), ks)))
     d_tilted = float(np.squeeze(tilted.growth_factor(np.array([0.3]), ks)))
     assert abs(d_flat - d_tilted) > 1.0e-4
-    np.testing.assert_allclose(
-        flat.growth_factor(np.array([0.0]), ks), 1.0, atol=1e-6
-    )
+    np.testing.assert_allclose(flat.growth_factor(np.array([0.0]), ks), 1.0, atol=1e-6)

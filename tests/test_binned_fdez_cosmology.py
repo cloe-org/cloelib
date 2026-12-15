@@ -39,7 +39,9 @@ def _smoothstep(x):
     return x * x * (3.0 - 2.0 * x)
 
 
-def _background(fde=FDE, edges=EDGES, fde_transition=0.0, w0_transition=-1.0, cosmo=None):
+def _background(
+    fde=FDE, edges=EDGES, fde_transition=0.0, w0_transition=-1.0, cosmo=None
+):
     return DEBinnedDensityBackground(
         COSMO if cosmo is None else cosmo,
         edges,
@@ -51,7 +53,10 @@ def _background(fde=FDE, edges=EDGES, fde_transition=0.0, w0_transition=-1.0, co
 
 def _slope(z0, edges, fde, w0, transition=0.0):
     dz = 1.0e-6
-    f = lambda z: float(get_de_density(z, edges, fde, transition, w0))
+
+    def f(z):
+        return float(get_de_density(z, edges, fde, transition, w0))
+
     return (f(z0 + dz) - f(z0 - dz)) / (2.0 * dz)
 
 
@@ -137,8 +142,12 @@ def test_transition_blends_the_narrower_adjacent_bin():
     np.testing.assert_allclose(mid, 0.5 * (fde[0] + fde[1]))
     np.testing.assert_allclose(right, fde[1], atol=1e-6)
     # Outside every window the bins are still the plateaus.
-    np.testing.assert_allclose(get_de_density(0.6, edges, fde, transition, -1.0), fde[0])
-    np.testing.assert_allclose(get_de_density(2.2, edges, fde, transition, -1.0), fde[2])
+    np.testing.assert_allclose(
+        get_de_density(0.6, edges, fde, transition, -1.0), fde[0]
+    )
+    np.testing.assert_allclose(
+        get_de_density(2.2, edges, fde, transition, -1.0), fde[2]
+    )
     with pytest.raises(ValueError, match="fde_transition"):
         get_de_density(0.2, edges, fde, fde_transition=1.5)
     with pytest.raises(ValueError, match="fde_transition"):
@@ -158,7 +167,8 @@ def test_background_normalisation_distances_and_parameters():
     chi = lcdm.comoving_distance(zs)
     reference = [
         quad(
-            lambda zp: 1.0 / np.sqrt(lcdm.Omega_m0 * (1.0 + zp) ** 3 + (1.0 - lcdm.Omega_m0)),
+            lambda zp: 1.0
+            / np.sqrt(lcdm.Omega_m0 * (1.0 + zp) ** 3 + (1.0 - lcdm.Omega_m0)),
             0.0,
             float(zi),
             epsabs=1e-10,
@@ -199,10 +209,13 @@ def test_background_normalisation_distances_and_parameters():
         smooth.hubble_parameter(np.array([1.5])),
     )
     # On the edge the two prescriptions disagree.
-    assert abs(
-        stepped.hubble_parameter(np.array([1.0]))[0]
-        - smooth.hubble_parameter(np.array([1.0]))[0]
-    ) > 1e-3
+    assert (
+        abs(
+            stepped.hubble_parameter(np.array([1.0]))[0]
+            - smooth.hubble_parameter(np.array([1.0]))[0]
+        )
+        > 1e-3
+    )
 
 
 def test_background_rejects_curvature_and_unknown_units():
@@ -217,7 +230,9 @@ def test_background_rejects_curvature_and_unknown_units():
 
 def test_growth_samples_include_the_ramp_and_the_transition():
     flat = DEBinnedDensityLinearPerturbations(_background(w0_transition=-1.0), _Base())
-    tilted = DEBinnedDensityLinearPerturbations(_background(w0_transition=-0.5), _Base())
+    tilted = DEBinnedDensityLinearPerturbations(
+        _background(w0_transition=-0.5), _Base()
+    )
     smooth = DEBinnedDensityLinearPerturbations(
         _background(fde_transition=0.5, w0_transition=-1.0), _Base()
     )

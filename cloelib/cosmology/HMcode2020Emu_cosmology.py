@@ -229,9 +229,7 @@ class HMemuLinearPerturbations:
         float
             The sigma8 value.
         """
-        sigma8_arr, _ = HM2020_emu.get_sigma8(
-            **self.params_hm_emu
-        )
+        sigma8_arr, _ = HM2020_emu.get_sigma8(**self.params_hm_emu)
         return float(sigma8_arr[0])
 
     def sigma12(self) -> np.ndarray:

@@ -127,7 +127,6 @@ class PBJSpectroPower:
             IRres=True,
             **self.parameters,
         )
-        
 
         # print('D: ', np.squeeze(
         #         self.linear_perturbations.growth_factor_cb(self.redshift, 0.05)

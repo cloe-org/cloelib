@@ -3,14 +3,16 @@
 # cloelib imports
 from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.auxiliary.extrapolator import extend_spectra
-from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.cosmology import (
+    GriddedPerturbations,
+    WithDarkEnergyGrowthSplines,
+)
 
 # General imports
 import numpy as np
 from typing import Optional
 from scipy import interpolate
 import jax.numpy as jnp
-
 
 
 from cloelib.cosmology.theta_h0 import equivalent_wcdm_growth
@@ -74,10 +76,79 @@ def get_z_bin(z, zbin_edges):
     return int(bin_idx.item()) if is_scalar else bin_idx
 
 
-def get_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i):
+def _interior_windows(zbin_edges, transition):
+    """Centres and half-widths of the smoothstep on each interior edge.
+
+    The window is ``transition`` times the narrower adjacent bin, split
+    equally on either side of the edge. The first edge and the outer edge
+    of the last bin are not included: those stretches stay at the bin value.
     """
-    Optimized version using pre-computation and vectorization.
+    edges = np.asarray(zbin_edges, dtype=float)
+    z_edge = edges[1:-1]
+    if z_edge.size == 0:
+        return z_edge, z_edge.copy()
+    left = z_edge - edges[:-2]
+    right = edges[2:] - z_edge
+    half = 0.5 * float(transition) * np.minimum(left, right)
+    return z_edge, half
+
+
+def _smoothstep_delta_integral(z, z_lo, width, w_left, w_right):
+    """∫ from ``z_lo`` to ``z`` of ``(1+w)/(1+z')`` for one smoothstep.
+
+    ``w`` goes from ``w_left`` to ``w_right`` on ``[z_lo, z_lo + width]``
+    with ``s = x^2 (3 - 2x)``. The antiderivative is exact.
     """
+    u_lo = 1.0 + z_lo
+    t = np.asarray(z, dtype=float) - z_lo
+    log_term = np.log1p(t / u_lo)
+    smooth = (3.0 / width**2) * (0.5 * t**2 - u_lo * t + u_lo**2 * log_term) - (
+        2.0 / width**3
+    ) * (t**3 / 3.0 - 0.5 * u_lo * t**2 + u_lo**2 * t - u_lo**3 * log_term)
+    return (1.0 + w_left) * log_term + (w_right - w_left) * smooth
+
+
+def _check_w_transition(w_transition):
+    transition = float(w_transition)
+    if transition < 0.0 or transition > 1.0:
+        raise ValueError(f"w_transition must be between 0 and 1, got {transition}")
+    return transition
+
+
+def get_w(z, zbin_edges, w_i, w_transition=0.0):
+    """Binned ``w(z)``. Interior edges can be smoothsteps; the outer edges are flat.
+
+    ``w_transition = 0`` leaves every bin at its constant ``w_i``. A value in
+    ``(0, 1]`` replaces each edge between neighbouring bins by a smoothstep
+    of width ``w_transition`` times the narrower adjacent bin. Redshifts
+    below the first edge keep ``w_i[0]``, and redshifts above the last edge
+    keep ``w_i[-1]``: there is no ramp from the first bin down to ``z = 0``,
+    and the outer edge of the last bin is not smoothed.
+    """
+    transition = _check_w_transition(w_transition)
+    z_in = np.asarray(z, dtype=float)
+    scalar = z_in.ndim == 0
+    z_arr = np.atleast_1d(z_in)
+    w = np.asarray(w_i, dtype=float)
+    edges = np.asarray(zbin_edges, dtype=float)
+    bins = np.maximum(get_z_bin(z_arr, edges), 0)
+    wz = np.asarray(w[bins], dtype=float)
+    if transition > 0.0:
+        z_edge, half = _interior_windows(edges, transition)
+        for edge, h, left, right in zip(z_edge, half, w[:-1], w[1:]):
+            if h <= 0.0:
+                continue
+            inside = (z_arr >= edge - h) & (z_arr < edge + h)
+            x = (z_arr - (edge - h)) / (2.0 * h)
+            s = x * x * (3.0 - 2.0 * x)
+            wz = np.where(inside, (1.0 - s) * left + s * right, wz)
+    if scalar:
+        return wz[0]
+    return wz
+
+
+def _step_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i):
+    """``f_DE`` for piecewise-constant ``w``, normalised at the first edge."""
     z = np.asarray(z)
     bins = get_z_bin(z, zbin_edges)
 
@@ -108,20 +179,91 @@ def get_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i):
     return rho
 
 
-def get_de_density_i(z, zbin_edges, zbin_widths, zbin_centers, w_i):
-    bins = get_z_bin(z, zbin_edges)
-    product = 1.0
-    # Handle bins as scalar (get_z_bin returns scalar for scalar input)
-    bin_idx = bins if isinstance(bins, (int, np.integer)) else bins[0]
-    for j in range(bin_idx):
-        product *= (
-            (1 + zbin_centers[j] + (zbin_widths[j] / 2))
-            / (1 + zbin_centers[j] - (zbin_widths[j] / 2))
-        ) ** (3.0 * (1.0 + w_i[j]))
-    rho = ((1 + z) / (1 + zbin_centers[bin_idx] - zbin_widths[bin_idx] / 2)) ** (
-        3.0 * (1.0 + w_i[bin_idx])
-    ) * product
+def _smooth_de_density(z_arr, zbin_edges, w_i, transition):
+    """Exact ``f_DE`` for ``get_w`` with a positive ``w_transition``.
+
+    ``f_DE(z) = exp(3 ∫ (1+w)/(1+z') dz')``, with the integral anchored so
+    ``f_DE = 1`` at the first edge. Plateaus use the constant-``w`` power
+    law; each interior window uses the smoothstep antiderivative.
+    """
+    edges = np.asarray(zbin_edges, dtype=float)
+    w = np.asarray(w_i, dtype=float)
+    anchor = float(edges[0])
+    z_edge, half = _interior_windows(edges, transition)
+    if z_edge.size == 0:
+        return ((1.0 + z_arr) / (1.0 + anchor)) ** (3.0 * (1.0 + float(w[0])))
+
+    lo = z_edge - half
+    hi = z_edge + half
+    rho = np.full(z_arr.shape, np.nan, dtype=float)
+    opening = z_arr <= lo[0]
+    if np.any(opening):
+        rho[opening] = ((1.0 + z_arr[opening]) / (1.0 + anchor)) ** (
+            3.0 * (1.0 + float(w[0]))
+        )
+
+    f_hi_prev = 1.0
+    hi_prev = anchor
+    for k in range(z_edge.size):
+        w_left = float(w[k])
+        w_right = float(w[k + 1])
+        if k == 0:
+            f_lo = ((1.0 + lo[0]) / (1.0 + anchor)) ** (3.0 * (1.0 + w_left))
+        else:
+            f_lo = f_hi_prev * ((1.0 + lo[k]) / (1.0 + hi_prev)) ** (
+                3.0 * (1.0 + w_left)
+            )
+        width = float(hi[k] - lo[k])
+        if width > 0.0:
+            dI = float(_smoothstep_delta_integral(hi[k], lo[k], width, w_left, w_right))
+            f_hi = f_lo * np.exp(3.0 * dI)
+            inside = (z_arr > lo[k]) & (z_arr < hi[k])
+            if np.any(inside):
+                dI_z = _smoothstep_delta_integral(
+                    z_arr[inside], lo[k], width, w_left, w_right
+                )
+                rho[inside] = f_lo * np.exp(3.0 * dI_z)
+        else:
+            f_hi = f_lo
+        if k + 1 < z_edge.size:
+            after = (z_arr >= hi[k]) & (z_arr <= lo[k + 1])
+        else:
+            after = z_arr >= hi[k]
+        if np.any(after):
+            rho[after] = f_hi * ((1.0 + z_arr[after]) / (1.0 + hi[k])) ** (
+                3.0 * (1.0 + w_right)
+            )
+        f_hi_prev = f_hi
+        hi_prev = float(hi[k])
     return rho
+
+
+def get_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i, w_transition=0.0):
+    """Dark-energy density for binned ``w(z)``, equal to 1 at the first edge.
+
+    ``w_transition = 0`` keeps ``w`` piecewise constant, so each bin
+    contributes ``((1+z)/(1+z_left))**(3(1+w))``. ``w_transition`` in
+    ``(0, 1]`` replaces every interior edge by the same smoothstep used for
+    binned ``f_DE``, of width ``w_transition`` times the narrower adjacent
+    bin, and this returns the exact integral of that ``w(z)``. The first
+    bin stays at ``w_i[0]`` all the way to ``z = 0`` (no ramp up to the bin
+    centre), and the outer edge of the last bin stays at ``w_i[-1]``.
+    """
+    transition = _check_w_transition(w_transition)
+    if transition == 0.0:
+        return _step_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i)
+    z_in = np.asarray(z, dtype=float)
+    scalar = z_in.ndim == 0
+    z_arr = np.atleast_1d(z_in)
+    rho = _smooth_de_density(z_arr, zbin_edges, w_i, transition)
+    if scalar:
+        return rho[0]
+    return rho
+
+
+def get_de_density_i(z, zbin_edges, zbin_widths, zbin_centers, w_i, w_transition=0.0):
+    return get_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i, w_transition)
+
 
 def theta_to_H0(
     theta,
@@ -136,13 +278,16 @@ def theta_to_H0(
     TCMB=2.7255,
     nnu=3.044,
     h0_bracket=(50.0, 90.0),
+    w_transition=0.0,
 ):
     """H0 in km/s/Mpc for this binned ``w(z)``, given ``theta = r_s / D_M(z_*)``."""
     return _theta_to_H0(
         theta,
         omch2,
         ombh2,
-        lambda z: get_de_density(z, zbin_edges, zbin_widths, zbin_centers, w_i),
+        lambda z: get_de_density(
+            z, zbin_edges, zbin_widths, zbin_centers, w_i, w_transition
+        ),
         omega_k=omega_k,
         mnu=mnu,
         TCMB=TCMB,
@@ -157,8 +302,9 @@ class DEBinnedEoSBackground:
     def __init__(
         self,
         cosmology_dict: dict,
-        zbin_edges: np.ndarray,  
+        zbin_edges: np.ndarray,
         w_i: np.ndarray,
+        w_transition: float = 0.0,
     ) -> None:
         """
         Initialize the CAMBBackground instance with cosmological parameters.
@@ -173,11 +319,16 @@ class DEBinnedEoSBackground:
             mnu (float): Total sum of neutrino mass in [eV].
             zbin_edges (np.ndarray): Array of bin edges for the redshift bins.
             w_i (np.ndarray): Array of equation of state parameters for the redshift bins.
+            w_transition (float): ``0`` keeps ``w`` piecewise constant.
+                A value in ``(0, 1]`` smooths each interior edge over that
+                fraction of the narrower adjacent bin. The first bin and the
+                outer edge of the last bin stay flat.
         """
         self.zbin_edges = zbin_edges
         self.zbin_widths = np.diff(zbin_edges)
         self.zbin_centers = 0.5 * (zbin_edges[1:] + zbin_edges[:-1])
         self.w_i = w_i
+        self.w_transition = _check_w_transition(w_transition)
 
         self.H0 = cosmology_dict["H0"]
         self.h = self.H0 / 100.0
@@ -191,7 +342,6 @@ class DEBinnedEoSBackground:
         self.N_mnu = cosmology_dict["N_mnu"]
         self.N_eff = cosmology_dict["N_eff"]
 
-
     def hubble_parameter(self, zs: np.ndarray, units: str = "km/s/Mpc") -> np.ndarray:
         """
         Return the Hubble parameter as a function of redshift.
@@ -203,9 +353,7 @@ class DEBinnedEoSBackground:
         Returns:
             np.ndarray: Hubble parameter values at specified redshifts.
         """
-        DE_z_grid = get_de_density(
-            zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-        )
+        DE_z_grid = self._de_density(zs)
         E_z_grid = np.sqrt(
             self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         )
@@ -217,11 +365,23 @@ class DEBinnedEoSBackground:
             "Unsupported units for hubble_parameter. Choose '1/Mpc' or 'km/s/Mpc'."
         )
 
+    def _w(self, zs):
+        """Binned ``w(z)``, including the interior smoothstep when ``w_transition > 0``."""
+        return get_w(zs, self.zbin_edges, self.w_i, self.w_transition)
+
+    def _de_density(self, zs):
+        return get_de_density(
+            zs,
+            self.zbin_edges,
+            self.zbin_widths,
+            self.zbin_centers,
+            self.w_i,
+            self.w_transition,
+        )
+
     def _expansion(self, zs: np.ndarray) -> np.ndarray:
         """E(z) = H(z)/H0 from the analytic binned-w dark-energy density."""
-        de = get_de_density(
-            zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-        )
+        de = self._de_density(zs)
         return np.sqrt(self.Omega_m0 * (1.0 + zs) ** 3 + (1.0 - self.Omega_m0) * de)
 
     def comoving_distance(self, zs: np.ndarray) -> np.ndarray:
@@ -230,9 +390,10 @@ class DEBinnedEoSBackground:
 
         The integral is the same one previously evaluated with ``scipy.quad``
         on each redshift step. It is now a 16-point Gauss–Legendre rule on
-        panels split at the ``w`` bin edges (and capped at width 2), which
-        matches that quadrature to its own tolerance. Repeated calls with the
-        same redshifts reuse the result.
+        panels split at the ``w`` bin edges and, when ``w_transition > 0``,
+        at the smoothstep windows (and capped at width 2), which matches that
+        quadrature to its own tolerance. Repeated calls with the same
+        redshifts reuse the result.
 
         Args:
             zs (np.ndarray): Array of redshifts.
@@ -248,6 +409,12 @@ class DEBinnedEoSBackground:
 
         z_max = float(np.max(zs)) if zs.size else 0.0
         breaks = self.zbin_edges[(self.zbin_edges > 0.0) & (self.zbin_edges < z_max)]
+        if self.w_transition > 0.0:
+            z_edge, half = _interior_windows(self.zbin_edges, self.w_transition)
+            if z_edge.size:
+                windows = np.concatenate((z_edge - half, z_edge + half))
+                breaks = np.concatenate((np.ravel(breaks), windows))
+                breaks = breaks[(breaks > 0.0) & (breaks < z_max)]
         nodes = np.unique(np.concatenate((np.array([0.0]), np.ravel(zs), breaks)))
         pieces = [nodes[0]]
         for left, right in zip(nodes[:-1], nodes[1:]):
@@ -259,9 +426,9 @@ class DEBinnedEoSBackground:
         mid = 0.5 * (right + left)
         z = mid[:, None] + half[:, None] * _CHI_GL_X
         inv_e = 1.0 / self._expansion(z)
-        chi_nodes = np.cumsum(half * (inv_e @ _CHI_GL_W)) * (
-            SPEED_OF_LIGHT / 1000.0
-        ) / self.H0
+        chi_nodes = (
+            np.cumsum(half * (inv_e @ _CHI_GL_W)) * (SPEED_OF_LIGHT / 1000.0) / self.H0
+        )
         index = np.searchsorted(nodes, zs)
         chi = np.zeros(zs.shape, dtype=float)
         positive = index > 0
@@ -311,14 +478,7 @@ class DEBinnedEoSBackground:
         Returns:
             np.ndarray: Matter density values.
         """
-        if np.isscalar(zs):
-            DE_z_grid = get_de_density_i(
-                zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-            )
-        else:
-            DE_z_grid = get_de_density(
-                zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-            )
+        DE_z_grid = self._de_density(zs)
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_m0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -332,14 +492,7 @@ class DEBinnedEoSBackground:
         Returns:
             np.ndarray: Baryonic density values at specified redshifts.
         """
-        if np.isscalar(zs):
-            DE_z_grid = get_de_density_i(
-                zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-            )
-        else:
-            DE_z_grid = get_de_density(
-                zs, self.zbin_edges, self.zbin_widths, self.zbin_centers, self.w_i
-            )
+        DE_z_grid = self._de_density(zs)
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_b0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -361,7 +514,9 @@ class DEBinnedEoSLinearPerturbations:
     """Class for linear perturbations using MGrowth, inheriting from Perturbations parent class."""
 
     def __init__(
-        self, background: DEBinnedEoSBackground, base_linear_perturbations: Perturbations
+        self,
+        background: DEBinnedEoSBackground,
+        base_linear_perturbations: GriddedPerturbations,
     ) -> None:
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         # must be binned-DE
@@ -393,17 +548,18 @@ class DEBinnedEoSLinearPerturbations:
         self.zbin_widths = background.zbin_widths
         self.zbin_centers = background.zbin_centers
         self.w_i = background.w_i
+        self.w_transition = background.w_transition
         self.a_grid = jnp.linspace(1e-4, 1.0, 512)
         z_grid = 1.0 / np.linspace(1e-4, 1.0, 512) - 1.0
-        bins = get_z_bin(z_grid, background.zbin_edges)
-        w_vals = [self.w_i[bins_i] for bins_i in bins]
-        self.w_vals = jnp.array(w_vals)
+        self.w_vals = jnp.asarray(
+            get_w(z_grid, background.zbin_edges, self.w_i, self.w_transition)
+        )
 
         # Build background dict for MGrowth
         background_mgrowth = {
             "Omega_m": self.background.Omega_m(np.array([0.0]))[0],
             "h": self.background.h,
-            "w0": -1.,
+            "w0": -1.0,
             "wa": 0.0,
             "a_arr": self.a_sorted,
         }
@@ -419,7 +575,9 @@ class DEBinnedEoSLinearPerturbations:
         f_raw = np.asarray(f_raw)
         # A stiff w(a) hits the step cap and comes back non-finite. Reject it
         # here so the sampler gets an exception instead of waiting or storing NaN.
-        if not (np.isfinite(D_raw).all() and np.isfinite(f_raw).all()) or np.any(D_raw <= 0.0):
+        if not (np.isfinite(D_raw).all() and np.isfinite(f_raw).all()) or np.any(
+            D_raw <= 0.0
+        ):
             raise ValueError("binned growth integration failed")
         D_mg, f_mg = (
             np.repeat(D_raw[::-1, None], self.k_len, axis=1),
@@ -431,7 +589,6 @@ class DEBinnedEoSLinearPerturbations:
         base_cosmo = mgrowth.LCDM(bg_dict)
         D_base_raw, _ = base_cosmo.growth_parameters()
         D_base = D_base_raw[::-1]
-
 
         # Interpolate D(z, k) and f(z, k)
         self.dz_interp = interpolate.RectBivariateSpline(
@@ -449,7 +606,6 @@ class DEBinnedEoSLinearPerturbations:
         self.dz_norm_lcdm_z_interp = interpolate.RectBivariateSpline(
             self.z_sorted, self.k, D_mg / D_base[:, None], kx=1, ky=1
         )
-
 
     def growth_factor(self, zs, ks) -> np.ndarray:
         """Calculate the growth factor D(z, k) normalized to D(0).
@@ -529,9 +685,7 @@ class DEBinnedEoSLinearPerturbations:
         pk = np.reshape(pk, (np.size(self.z), np.size(k)))
         x = k * R
         window = 3.0 * (np.sin(x) - x * np.cos(x)) / x**3
-        variance = np.trapezoid(k**2 * pk * window**2, x=k, axis=-1) / (
-            2.0 * np.pi**2
-        )
+        variance = np.trapezoid(k**2 * pk * window**2, x=k, axis=-1) / (2.0 * np.pi**2)
         return np.sqrt(variance)
 
 
@@ -541,10 +695,10 @@ class DEBinnedEoSNonlinearPerturbations:
     def __init__(
         self,
         background: DEBinnedEoSBackground,
-        linearperturbations: Perturbations,
+        linearperturbations: WithDarkEnergyGrowthSplines,
         redshifts: np.ndarray,
         log10TAGN: Optional[float] = None,
-        w_eq: Optional[bool] = True
+        w_eq: Optional[bool] = True,
     ):
         """Initialize the HMemuNonLinearPerturbations intance."""
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
@@ -564,15 +718,17 @@ class DEBinnedEoSNonlinearPerturbations:
             d_binned = self.de_lin.dz_interp(self.z, np.full(len(self.z), 0.01))[:, 0]
             rescale_factor = d_binned / dz_wcdm
 
-        else: 
-            rescale_factor = self.de_lin.dz_norm_lcdm_z_interp(self.z, np.full(len(self.z), 0.01))[:, 0]
+        else:
+            rescale_factor = self.de_lin.dz_norm_lcdm_z_interp(
+                self.z, np.full(len(self.z), 0.01)
+            )[:, 0]
             w0 = np.tile(-1.0, len(self.z))
 
         self.params_hm_emu = {
             "omega_cdm": self.background.Omega_cdm0,
             "omega_baryon": self.background.Omega_b0,
             # modify for pseudo-power spectrum
-            "As": self.background.As * rescale_factor ** 2,
+            "As": self.background.As * rescale_factor**2,
             "ns": self.background.ns,
             "hubble": self.background.H0 / 100,
             "neutrino_mass": self.background.mnu,
@@ -580,7 +736,6 @@ class DEBinnedEoSNonlinearPerturbations:
             "wa": 0.0,
         }
 
-      
         baryonic_boost = log10TAGN is not None
 
         if baryonic_boost:
@@ -667,9 +822,9 @@ class DEBinnedEoSNonlinearPerturbations:
                 background.zbin_widths,
                 background.zbin_centers,
                 background.w_i,
+                background.w_transition,
             ),
         )
-
 
     def matter_power_spectrum(self, zs, ks):
         r"""Compute the linear matter power spectrum.

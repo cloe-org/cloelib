@@ -3,7 +3,10 @@
 # cloelib imports
 from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.auxiliary.extrapolator import extend_spectra
-from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.cosmology import (
+    GriddedPerturbations,
+    WithDarkEnergyGrowthSplines,
+)
 
 # General imports
 import numpy as np
@@ -113,19 +116,18 @@ def get_de_density(z, zbin_edges, fde_i, fde_transition=0.0, w0_transition=-1.0)
     The growth integrator then rescales ``dD/da`` by ``(H_before/H_after)^2``
     at each of those edges. ``fde_transition`` in ``(0, 1]`` replaces each
     edge by the same smoothstep, of width ``fde_transition`` times the
-    narrower adjacent bin. 
+    narrower adjacent bin.
     """
     transition = float(fde_transition)
     if transition < 0.0 or transition > 1.0:
-        raise ValueError(
-            f"fde_transition must be between 0 and 1, got {transition}"
-        )
+        raise ValueError(f"fde_transition must be between 0 and 1, got {transition}")
     z_arr = np.asarray(z, dtype=float)
     scalar = z_arr.ndim == 0
     z_arr = np.atleast_1d(z_arr)
     fde = np.asarray(fde_i, dtype=float)
     edges = np.asarray(zbin_edges, dtype=float)
-    z1 = float(0.5 * (edges[1] + edges[0])) #float(edges[1])
+    # Transition from the centre of the first bin to z=0, previously we had z1 = edges[1]
+    z1 = float(0.5 * (edges[1] + edges[0]))
     if z1 <= 0.0:
         raise ValueError(
             "the first f_DE bin must end at z > 0 so f_DE can transition to 1 at z=0"
@@ -137,8 +139,8 @@ def get_de_density(z, zbin_edges, fde_i, fde_transition=0.0, w0_transition=-1.0)
     rho = np.where(z_arr < z1, ramp, rho)
     if transition > 0.0:
         for k in range(1, len(fde)):
-            half = 0.5 * transition * min(
-                edges[k] - edges[k - 1], edges[k + 1] - edges[k]
+            half = (
+                0.5 * transition * min(edges[k] - edges[k - 1], edges[k + 1] - edges[k])
             )
             if half <= 0.0:
                 continue
@@ -158,6 +160,7 @@ def get_de_density(z, zbin_edges, fde_i, fde_transition=0.0, w0_transition=-1.0)
 
 def get_de_density_i(z, zbin_edges, fde_i, fde_transition=0.0, w0_transition=-1.0):
     return get_de_density(z, zbin_edges, fde_i, fde_transition, w0_transition)
+
 
 def theta_to_H0(
     theta,
@@ -185,13 +188,15 @@ def theta_to_H0(
         nnu=nnu,
         h0_bracket=h0_bracket,
     )
+
+
 class DEBinnedDensityBackground:
     """Beyond w0wa-background cosmological calculations."""
 
     def __init__(
         self,
         cosmology_dict: dict,
-        zbin_edges: np.ndarray, 
+        zbin_edges: np.ndarray,
         fde_i: np.ndarray,
         fde_transition: float = 0.0,
         w0_transition: float = -1.0,
@@ -304,8 +309,10 @@ class DEBinnedDensityBackground:
             edges = self.zbin_edges
             windows = []
             for k in range(1, len(edges) - 1):
-                half = 0.5 * self.fde_transition * min(
-                    edges[k] - edges[k - 1], edges[k + 1] - edges[k]
+                half = (
+                    0.5
+                    * self.fde_transition
+                    * min(edges[k] - edges[k - 1], edges[k + 1] - edges[k])
                 )
                 windows.extend((edges[k] - half, edges[k] + half))
             breaks = np.concatenate((np.ravel(breaks), windows))
@@ -321,9 +328,9 @@ class DEBinnedDensityBackground:
         mid = 0.5 * (right + left)
         z = mid[:, None] + half[:, None] * _CHI_GL_X
         inv_e = 1.0 / self._expansion(z)
-        chi_nodes = np.cumsum(half * (inv_e @ _CHI_GL_W)) * (
-            SPEED_OF_LIGHT / 1000.0
-        ) / self.H0
+        chi_nodes = (
+            np.cumsum(half * (inv_e @ _CHI_GL_W)) * (SPEED_OF_LIGHT / 1000.0) / self.H0
+        )
         index = np.searchsorted(nodes, zs)
         chi = np.zeros(zs.shape, dtype=float)
         positive = index > 0
@@ -414,7 +421,9 @@ class DEBinnedDensityLinearPerturbations:
     """Class for linear perturbations using MGrowth, inheriting from Perturbations parent class."""
 
     def __init__(
-        self, background: DEBinnedDensityBackground, base_linear_perturbations: Perturbations
+        self,
+        background: DEBinnedDensityBackground,
+        base_linear_perturbations: GriddedPerturbations,
     ) -> None:
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         # must be binned-DE
@@ -485,7 +494,6 @@ class DEBinnedDensityLinearPerturbations:
             np.repeat(D_raw[::-1, None], self.k_len, axis=1),
             np.repeat(f_raw[::-1, None], self.k_len, axis=1),
         )
-
 
         # Get LCDM growth and construct array over k to be applied as normalisation
         base_cosmo = mgrowth.LCDM(bg_dict)
@@ -581,7 +589,7 @@ class DEBinnedDensityNonlinearPerturbations:
     def __init__(
         self,
         background: DEBinnedDensityBackground,
-        linearperturbations: Perturbations,
+        linearperturbations: WithDarkEnergyGrowthSplines,
         redshifts: np.ndarray,
         log10TAGN: Optional[float] = None,
         w_eq: Optional[bool] = True,
@@ -623,7 +631,7 @@ class DEBinnedDensityNonlinearPerturbations:
             "omega_cdm": self.background.Omega_cdm0,
             "omega_baryon": self.background.Omega_b0,
             # modify for pseudo-power spectrum
-            "As": self.background.As * rescale_factor ** 2,
+            "As": self.background.As * rescale_factor**2,
             "ns": self.background.ns,
             "hubble": self.background.H0 / 100,
             "neutrino_mass": self.background.mnu,

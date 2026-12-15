@@ -50,6 +50,14 @@ class PBJLinearPerturbations(Perturbations, Protocol):
         ...
 
 
+class PBJDarkEnergyPerturbations(PBJLinearPerturbations, Protocol):
+    """Binned or splined dark-energy perturbations used by PBJ."""
+
+    def dz_norm_lcdm_interp(self, z, k) -> np.ndarray:
+        """Growth divided by the LCDM growth at redshift 0."""
+        ...
+
+
 class PBJSpectroPowerDarkEnergy:
     r"""Class to retrieve $P(k,\mu)$ with the EFT model from PBJ."""
 
@@ -58,7 +66,7 @@ class PBJSpectroPowerDarkEnergy:
     def __init__(
         self,
         linear_perturbations_lcdm: PBJLinearPerturbations,
-        linear_perturbations_darkenergy: PBJLinearPerturbations,
+        linear_perturbations_darkenergy: PBJDarkEnergyPerturbations,
         nuisance_parameters: dict,
         redshift: float,
     ):
@@ -123,9 +131,7 @@ class PBJSpectroPowerDarkEnergy:
             if kind == "cb"
             else self.linear_perturbations_lcdm.matter_power_spectrum
         )
-        return np.squeeze(
-            spectrum(0.0, pbj_obj.kL, hubble_units=False, k_hunit=False)
-        )
+        return np.squeeze(spectrum(0.0, pbj_obj.kL, hubble_units=False, k_hunit=False))
 
     def Pk2d_rsd(self, k: np.ndarray, mu: np.ndarray) -> np.ndarray:
         r"""2D power spectrum from couplings of density and velocity fields.

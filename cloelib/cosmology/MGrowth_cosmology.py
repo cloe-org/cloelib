@@ -1,7 +1,7 @@
 """Implementation of Linear Perturbation in extended cosmologies."""
 
 # cloelib imports
-from cloelib.cosmology.cosmology import Background, Perturbations
+from cloelib.cosmology.cosmology import Background, GriddedPerturbations
 
 from scipy import interpolate, integrate
 
@@ -25,7 +25,7 @@ class MGrowthLinearPerturbations:
     def __init__(
         self,
         background: Background,
-        base_linear_perturbations: Perturbations,
+        base_linear_perturbations: GriddedPerturbations,
         gravity_model: str,
         mgpars: dict,
     ):
@@ -175,19 +175,18 @@ class MGrowthLinearPerturbations:
         # Assign self._compute_growth_generic once instead of an if-statement
         # later other mu_interpolators can be added (e.g., binned mu)
         if self.gravity_model == "musigma-de":
-            self._compute_growth_generic = getattr(self, "_compute_growth_muinterp")
+            compute_growth = self._compute_growth_muinterp
         elif self.gravity_model == "mu":
-            self._compute_growth_generic = getattr(
-                self, "_compute_growth_muinterp_scaledep"
-            )
+            compute_growth = self._compute_growth_muinterp_scaledep
         else:
-            self._compute_growth_generic = getattr(
+            compute_growth = getattr(
                 self, f"_compute_growth_{self.gravity_model}", None
             )
-        if self._compute_growth_generic is None:
+        if not callable(compute_growth):
             raise ValueError(
                 f"Growth computation for model '{self.gravity_model}' is not implemented."
             )
+        self._compute_growth_generic = compute_growth
 
         # Compute MG and w0waCDM growth and assign linear growth parameters
         self._compute_growth(background_mgrowth)
@@ -318,9 +317,8 @@ class MGrowthLinearPerturbations:
         # i.e. dark energy interacts with dark matter only, not with baryons and neutrinos.
         h = self.background.h
         omega_cdm = self.background.Omega_cdm0
-        omega0 = (
-            omega_cdm + self.background.Omega_b0 + self.background.mnu / 93.14 / h**2
-        )
+        mnu = float(np.sum(np.atleast_1d(np.asarray(self.background.mnu, dtype=float))))
+        omega0 = omega_cdm + self.background.Omega_b0 + mnu / 93.14 / h**2
         Rc = omega_cdm / omega0
         unit_conv = 0.0194407
         xi = self.mgpars["xi"]
@@ -375,7 +373,10 @@ class MGrowthLinearPerturbations:
 
     def _compute_growth(self, bg_dict):
         """Handle model-specific MGrowth and w0waCDM growth evaluation."""
-        D_mg, f_mg = self._compute_growth_generic()
+        compute_growth = self._compute_growth_generic
+        if not callable(compute_growth):
+            raise ValueError("Growth computation was not initialised")
+        D_mg, f_mg = compute_growth()
 
         # Get w0waCDM growth and construct array over k to be applied as normalisation
         base_cosmo = mgrowth.w0waCDM(bg_dict)

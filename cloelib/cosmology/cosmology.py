@@ -219,6 +219,33 @@ class WithWavenumberGrid(Protocol):
 
 
 @runtime_checkable
+class GriddedPerturbations(Perturbations, WithWavenumberGrid, Protocol):
+    """`Perturbations` that also store the redshift and wavenumber grids.
+
+    Linear dark-energy and modified-growth classes copy `.k` and `.z` off
+    their LCDM base. Those attributes stay off `Perturbations` itself.
+    """
+
+    @property
+    def z(self) -> np.ndarray:
+        """Redshift grid."""
+        ...
+
+
+@runtime_checkable
+class WithDarkEnergyGrowthSplines(GriddedPerturbations, Protocol):
+    """Dark-energy linear perturbations that tabulate the growth splines."""
+
+    def dz_interp(self, z, k) -> np.ndarray:
+        """Growth-factor spline. A single ``k`` selects one column."""
+        ...
+
+    def dz_norm_lcdm_z_interp(self, z, k) -> np.ndarray:
+        """Growth divided by the LCDM growth at the same redshift."""
+        ...
+
+
+@runtime_checkable
 class WithLinearSpectrumGrid(WithWavenumberGrid, Protocol):
     """Structural protocol for a `linearperturbations` exposing cached P(k, z) grids.
 

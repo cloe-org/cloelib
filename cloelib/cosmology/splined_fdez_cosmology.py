@@ -3,17 +3,20 @@
 # cloelib imports
 from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.auxiliary.extrapolator import extend_spectra
-from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.cosmology import (
+    GriddedPerturbations,
+    WithDarkEnergyGrowthSplines,
+)
 from cloelib.cosmology.theta_h0 import equivalent_wcdm_growth
 from cloelib.cosmology.theta_h0 import theta_to_H0 as _theta_to_H0
 
 # General imports
 import numpy as np
 from typing import Optional
-from scipy.integrate import quad, cumulative_trapezoid
+from scipy.integrate import cumulative_trapezoid
 from scipy import interpolate
 import jax.numpy as jnp
-from scipy.interpolate import make_interp_spline, CubicSpline
+from scipy.interpolate import CubicSpline
 
 # Cosmology imports
 try:
@@ -122,7 +125,7 @@ def fde_of_z(z, z_i, fde_i, w0_transition=None):
     _require_fde_unity_at_z0(z_i, fde_i)
     if w0_transition is None:
         z = np.asarray(z)
-        #spl_i = make_interp_spline(z_i, fde_i)
+        # spl_i = make_interp_spline(z_i, fde_i)
         spl_i = CubicSpline(z_i, fde_i)
         return spl_i(np.clip(z, z_i[0], z_i[-1]))
 
@@ -139,6 +142,7 @@ def fde_of_z(z, z_i, fde_i, w0_transition=None):
     if scalar:
         return fde[0]
     return fde
+
 
 def get_de_density(z, z_i, fde_i, w0_transition=None):
     z = np.asarray(z)
@@ -362,7 +366,9 @@ class DESplinedDensityLinearPerturbations:
     """Class for linear perturbations using MGrowth, inheriting from Perturbations parent class."""
 
     def __init__(
-        self, background: DESplinedDensityBackground, base_linear_perturbations: Perturbations
+        self,
+        background: DESplinedDensityBackground,
+        base_linear_perturbations: GriddedPerturbations,
     ) -> None:
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         # must be binned-DE
@@ -421,7 +427,6 @@ class DESplinedDensityLinearPerturbations:
             np.repeat(D_raw[::-1, None], self.k_len, axis=1),
             np.repeat(f_raw[::-1, None], self.k_len, axis=1),
         )
-
 
         # Get LCDM growth and construct array over k to be applied as normalisation
         base_cosmo = mgrowth.LCDM(bg_dict)
@@ -517,7 +522,7 @@ class DESplinedDensityNonlinearPerturbations:
     def __init__(
         self,
         background: DESplinedDensityBackground,
-        linearperturbations: Perturbations,
+        linearperturbations: WithDarkEnergyGrowthSplines,
         redshifts: np.ndarray,
         log10TAGN: Optional[float] = None,
         w_eq: Optional[bool] = True,
@@ -558,7 +563,7 @@ class DESplinedDensityNonlinearPerturbations:
             "omega_cdm": self.background.Omega_cdm0,
             "omega_baryon": self.background.Omega_b0,
             # modify for pseudo-power spectrum
-            "As": self.background.As * rescale_factor ** 2,
+            "As": self.background.As * rescale_factor**2,
             "ns": self.background.ns,
             "hubble": self.background.H0 / 100,
             "neutrino_mass": self.background.mnu,

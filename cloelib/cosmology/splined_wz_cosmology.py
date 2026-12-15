@@ -3,17 +3,20 @@
 # cloelib imports
 from cloelib.auxiliary.units import SPEED_OF_LIGHT
 from cloelib.auxiliary.extrapolator import extend_spectra
-from cloelib.cosmology.cosmology import Perturbations
+from cloelib.cosmology.cosmology import (
+    GriddedPerturbations,
+    WithDarkEnergyGrowthSplines,
+)
 from cloelib.cosmology.theta_h0 import equivalent_wcdm_growth
 from cloelib.cosmology.theta_h0 import theta_to_H0 as _theta_to_H0
 
 # General imports
 import numpy as np
 from typing import Optional
-from scipy.integrate import quad, cumulative_trapezoid
+from scipy.integrate import cumulative_trapezoid
 from scipy import interpolate
 import jax.numpy as jnp
-from scipy.interpolate import make_interp_spline, CubicSpline
+from scipy.interpolate import CubicSpline
 
 # Cosmology imports
 try:
@@ -30,7 +33,6 @@ except ImportError:
     raise ImportError("HMcode2020emu could not be imported or initialised.")
 
 
-
 def w_of_z(z, z_i, w_i):
     """
     Returns the equation of state as a function of redshift.
@@ -39,7 +41,7 @@ def w_of_z(z, z_i, w_i):
     w_i[0] for z < z_i[0] and w_i[-1] for z > z_i[-1].
     """
     z = np.asarray(z)
-    #spl_i = make_interp_spline(z_i, w_i)
+    # spl_i = make_interp_spline(z_i, w_i)
     spl_i = CubicSpline(z_i, w_i)
     return spl_i(np.clip(z, z_i[0], z_i[-1]))
 
@@ -119,7 +121,7 @@ class DESplinedEoSBackground:
         """
         self.z_i = z_i
         self.w_i = w_i
-        
+
         self.H0 = cosmology_dict["H0"]
         self.h = self.H0 / 100.0
         self.Omega_b0 = cosmology_dict["Omega_b0"]
@@ -143,9 +145,7 @@ class DESplinedEoSBackground:
         Returns:
             np.ndarray: Hubble parameter values at specified redshifts.
         """
-        DE_z_grid = get_de_density(
-            zs, self.z_i, self.w_i
-        )
+        DE_z_grid = get_de_density(zs, self.z_i, self.w_i)
         E_z_grid = np.sqrt(
             self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         )
@@ -224,9 +224,7 @@ class DESplinedEoSBackground:
         Returns:
             np.ndarray: Matter density values.
         """
-        DE_z_grid = get_de_density(
-                zs, self.z_i, self.w_i
-            )
+        DE_z_grid = get_de_density(zs, self.z_i, self.w_i)
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_m0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -240,9 +238,7 @@ class DESplinedEoSBackground:
         Returns:
             np.ndarray: Baryonic density values at specified redshifts.
         """
-        DE_z_grid = get_de_density(
-                zs, self.z_i, self.w_i
-            )
+        DE_z_grid = get_de_density(zs, self.z_i, self.w_i)
         E2_z_grid = self.Omega_m0 * pow(1.0 + zs, 3) + (1 - self.Omega_m0) * DE_z_grid
         return self.Omega_b0 * pow(1.0 + zs, 3) / E2_z_grid
 
@@ -264,7 +260,9 @@ class DESplinedEoSLinearPerturbations:
     """Class for linear perturbations using MGrowth, inheriting from Perturbations parent class."""
 
     def __init__(
-        self, background: DESplinedEoSBackground, base_linear_perturbations: Perturbations
+        self,
+        background: DESplinedEoSBackground,
+        base_linear_perturbations: GriddedPerturbations,
     ) -> None:
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         # must be binned-DE
@@ -415,7 +413,7 @@ class DESplinedEoSNonlinearPerturbations:
     def __init__(
         self,
         background: DESplinedEoSBackground,
-        linearperturbations: Perturbations,
+        linearperturbations: WithDarkEnergyGrowthSplines,
         redshifts: np.ndarray,
         log10TAGN: Optional[float] = None,
         w_eq: Optional[bool] = True,
@@ -451,7 +449,7 @@ class DESplinedEoSNonlinearPerturbations:
             "omega_cdm": self.background.Omega_cdm0,
             "omega_baryon": self.background.Omega_b0,
             # modify for pseudo-power spectrum
-            "As": self.background.As * rescale_factor ** 2,
+            "As": self.background.As * rescale_factor**2,
             "ns": self.background.ns,
             "hubble": self.background.H0 / 100,
             "neutrino_mass": self.background.mnu,

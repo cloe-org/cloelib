@@ -876,7 +876,15 @@ class ShearTracer:
         # Modification of the lensing potential in modified gravity models.
         # Similar to the scale-dependent linear growth factor, the scale-dependence
         # for now is ignored.
-        sigma = self.sigma_lensing(z, self.perturbations.k)
+        # `.k` is not part of the Perturbations protocol. `sigma_lensing`
+        # is either the perturbation method or a constant fallback.
+        ks = getattr(self.perturbations, "k", None)
+        if ks is None:
+            raise ValueError(
+                f"{type(self.perturbations).__name__} has no wavenumber grid"
+            )
+        sigma_lensing = getattr(self, "sigma_lensing")
+        sigma = sigma_lensing(z, ks)
         if isinstance(sigma, (np.ndarray, _numpy.ndarray)):
             if sigma.ndim == 2:
                 # Attach only the first k index per z

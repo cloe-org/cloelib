@@ -862,7 +862,7 @@ class TATTMContribution(IntrinsicAlignmentContribution):
 
 
 # ---------------------------------------------------------------------------
-# NLA-M (Wright et al. 2025, arXiv:2503.19441). The k1 = bTA = 0 limit of
+# NLA-M (Wright et al. 2025, arXiv:2503.19441). The A2 = bTA = 0 limit of
 # TATT-M - NLA with per-bin amplitudes set by halo mass and red fraction.
 # ---------------------------------------------------------------------------
 
@@ -899,7 +899,10 @@ class NLAMContribution(IntrinsicAlignmentContribution):
     `tatt_loop_computer`. `D(z)` follows NLA's convention
     (`ShearTracer.get_window_IA`): for a k-dependent growth factor, the
     second column of the backend's k-grid, a linear-regime scale even on
-    nonlinear backends. There is no `(1+z)^eta` evolution.
+    nonlinear backends. TATT-M instead takes D(z) at k = 0.03 h/Mpc from
+    linear perturbations, so on backends with a scale-dependent growth
+    factor the TATT-M limit only holds up to this choice of k. There is no
+    `(1+z)^eta` evolution.
 
     Pairing with `TATTContribution` or `TATTMContribution` raises
     `ValueError` (from their `get_effective_pk`/`get_pk_terms`).
@@ -1007,8 +1010,12 @@ class ShearTracer:
             `NLAMContribution` (TATT-M with `A2 = bTA = 0`) from
             `["alphaM"]`, `["betaM"]`, optionally `.get("log10_M0", 13.5)`/
             `.get("CIA", 0.0134)`, and the same per-bin `log10_Mh_{i+1}`/
-            `f_r_{i+1}`; it needs no `tatt_loop_computer`. Advanced use: pass
-            a `Contribution` instance directly to use any other model.
+            `f_r_{i+1}`; it needs no `tatt_loop_computer`, and the NLA keys
+            `AIA`/`EtaIA`/`z0IA` are ignored: the amplitude comes from the
+            halo-mass power law (`alphaM`, `betaM`) and there is no redshift
+            evolution.
+            Advanced use: pass a `Contribution` instance directly to use any
+            other model.
           tatt_loop_computer: required when `ia_model="TATT"` or `"TATT-M"`
             (raises `ValueError` if omitted) - the one-loop kernel backend
             (see `TATTContribution`'s docstring). Pass
@@ -1260,8 +1267,10 @@ class ShearTracer:
         amplitude at the pivot redshift ``z0IA`` (optional nuisance
         parameter, default 0.62, as in the case of the TATT implementation). If the backend returns a
         scale-dependent growth factor, the second tabulated k column is used;
-        otherwise its scale-independent result is used. TATT amplitudes are
-        represented in effective spectra rather than by this NLA window.
+        otherwise its scale-independent result is used. TATT and TATT-M carry
+        their amplitudes in their spectra (`get_effective_pk`/`get_pk_terms`),
+        not in this window. `NLAMContribution.compute_kernel` uses the same
+        D(z) convention as this method, so the two should be kept consistent.
 
         Args:
             z (array_like): Redshift evaluation grid.

@@ -129,9 +129,12 @@ raises `ValueError`.
 limit of TATT-M (see below): an NLA model whose amplitude
 `A1^i = alphaM * (Mh^i/M0)^betaM`, times `f_r^i`, is set per bin. It reads
 the same `"alphaM"/"betaM"` and per-bin `"log10_Mh_{i}"`/`"f_r_{i}"` keys as
-TATT-M, plus the optional `"log10_M0"/"CIA"`. As for NLA, the amplitude is
-part of the kernel and the engine integrates the plain matter power
-spectrum, so no `tatt_loop_computer` (and no `fast-pt`) is needed:
+TATT-M, plus the optional `"log10_M0"/"CIA"`. The NLA keys
+`"AIA"/"EtaIA"/"z0IA"` are ignored: the amplitude comes from the halo-mass
+power law (`alphaM`, `betaM`) and there is no redshift evolution. As for
+NLA, the amplitude is part of the kernel and the engine integrates the plain
+matter power spectrum, so no `tatt_loop_computer` (and no `fast-pt`) is
+needed:
 
 ```python
 tracer = ShearTracer(
@@ -139,10 +142,10 @@ tracer = ShearTracer(
     dndz=dndz_bins,
     z=z,
     nuisance_params={
-        **nuisance,
+        **nuisance,  # shear systematics; its NLA keys are not used
         "alphaM": 1.0,
         "betaM": 0.5,
-        "log10_Mh_1": 13.5,
+        "log10_Mh_1": 13.5,  # log10(Mh / (Msun/h))
         "f_r_1": 1.0,
         "log10_Mh_2": 14.0,
         "f_r_2": 0.5,
@@ -150,6 +153,10 @@ tracer = ShearTracer(
     ia_model="NLA-M",
 )
 ```
+
+NLA-M takes D(z) as NLA does, while TATT-M takes it at k = 0.03 h/Mpc from
+linear perturbations, so on backends with a scale-dependent growth factor
+the TATT-M limit only holds up to this choice of k (see #733).
 
 An NLA-M tracer can be cross-correlated with an NLA tracer: both amplitudes
 are in the kernels, so the II term is `C1_NLA^i * C1_NLA-M^j * P_dd`.

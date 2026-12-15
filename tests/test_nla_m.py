@@ -274,6 +274,29 @@ def test_nla_m_tatt_m_pairing_raises(cosmo_setup):
             AngularTwoPoint(t1, t2).get_Cl(ells, 0, ks)
 
 
+def test_nla_m_tatt_pairing_raises(cosmo_setup):
+    """Pairing NLA-M with plain TATT raises TATT's ValueError, in either
+    order and through the full `get_Cl`. Without it, TATT would reuse its
+    own C1 for the NLA-M side, whose amplitude is already in its kernel,
+    giving C1_TATT^2 * C1_NLA-M (#734)."""
+    perturbations, z = cosmo_setup
+    dndz = _dndz(1, z)
+    nla_m = _nla_m_tracer(perturbations, dndz, z, 1, [13.5], [1.0])
+    tatt = ShearTracer(
+        perturbations=perturbations,
+        dndz=dndz,
+        z=z,
+        nuisance_params=_shear_nuisance(1, A2IA=0.5, bTA=0.3),
+        ia_model="TATT",
+        tatt_loop_computer=_StubTATTLoopComputer(perturbations),
+    )
+    ells = np.logspace(1.0, np.log10(200), 6)
+    ks = np.asarray(perturbations.k)
+    for t1, t2 in ((nla_m, tatt), (tatt, nla_m)):
+        with pytest.raises(ValueError, match="cannot be paired with NLAMContribution"):
+            AngularTwoPoint(t1, t2).get_Cl(ells, 0, ks)
+
+
 def test_nla_m_with_nonlinear_bias_uses_b1_times_nla_m_kernel(cosmo_setup):
     """Against `galaxy_bias_model="nonlinear"`, the galaxy-intrinsic cross is
     a single term: the b1 kernel times NLA-M's own (amplitude-carrying)

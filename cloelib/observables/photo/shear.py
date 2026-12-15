@@ -418,6 +418,9 @@ class TATTContribution(IntrinsicAlignmentContribution):
     implementation already uses one constant this way with the same
     default value, 0.0134 - see Brown et al. 2002).
 
+    Pairing with a different IA model (e.g. NLA, NLA-M, TATT-M) raises
+    `ValueError`.
+
     Args:
       tracer: the owning `ShearTracer`.
       A1: tidal-alignment amplitude (Table 2 of the reference paper).
@@ -551,12 +554,9 @@ class TATTContribution(IntrinsicAlignmentContribution):
         exactly to the II form when `other is self` (or another
         `TATTContribution` with identical parameters), and is the natural
         generalisation for a genuine cross-population II term otherwise.
-        `other`'s C1/C1delta/C2 are used when it exposes them (i.e. it's
-        also a `TATTContribution`); a plain `NLAContribution`
-        (NLA) has no C1delta/C2 of its own, so it's treated as
-        C1delta=C2=0 - the correct NLA limit, just cross-correlated against
-        this contribution's full TATT terms rather than assuming both sides
-        are identical.
+        The II branch only accepts another `TATTContribution`, whose own
+        C1/C1delta/C2 are used; any other IA model (NLA, NLA-M, ...) raises
+        `ValueError`.
 
         The `P_dd(z,k)` terms use the base spectrum of the fields the two
         sides trace (`bank.base`): `P_mm` against IA or lensing, the cb x
@@ -578,11 +578,16 @@ class TATTContribution(IntrinsicAlignmentContribution):
             )[None, :]
 
         if isinstance(other, IntrinsicAlignmentContribution):
-            c1_other = other._C1(zs) if hasattr(other, "_C1") else c1_self
+            if not isinstance(other, TATTContribution):
+                raise ValueError(
+                    f"TATTContribution cannot be paired with {type(other).__name__}: "
+                    "build both shear tracers with ia_model='TATT'."
+                )
+            c1_other = other._C1(zs)
             c1d_self = self._C1delta(zs)
-            c1d_other = other._C1delta(zs) if hasattr(other, "_C1delta") else 0.0
+            c1d_other = other._C1delta(zs)
             c2_self = self._C2(zs)
-            c2_other = other._C2(zs) if hasattr(other, "_C2") else 0.0
+            c2_other = other._C2(zs)
 
             term_00e = _kernel("tatt_A_0_0E") + _kernel("tatt_C_0_0E")
             term_0e2 = _kernel("tatt_A_0_E2") + _kernel("tatt_B_0_E2")
@@ -896,8 +901,8 @@ class NLAMContribution(IntrinsicAlignmentContribution):
     second column of the backend's k-grid, a linear-regime scale even on
     nonlinear backends. There is no `(1+z)^eta` evolution.
 
-    Pairing with `TATTMContribution` raises `ValueError` (from its
-    `get_pk_terms`).
+    Pairing with `TATTContribution` or `TATTMContribution` raises
+    `ValueError` (from their `get_effective_pk`/`get_pk_terms`).
 
     Args:
       tracer: the owning `ShearTracer`.

@@ -946,7 +946,11 @@ class NLAMContribution(IntrinsicAlignmentContribution):
         d_raw = tracer.perturbations.growth_factor(z, ks)
         d = d_raw[:, 1] if getattr(d_raw, "ndim", 1) == 2 else d_raw
         shape = -self.C_IA * tracer.background.Omega_m(0.0) / d
-        return self.a1[:, None] * (shape * h_over_c)[None, :] * tracer.dndz_shifted
+        return (
+            self.a1[:, None]
+            * (shape * h_over_c)[None, :]
+            * tracer.dndz_with_systematics
+        )
 
 
 class ShearTracer:

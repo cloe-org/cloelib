@@ -26197,8 +26197,9 @@ intrinsic-alignment options - lives in this one module:</p>
 <li><code>ShearTracer</code> itself. By default (<code>ia_model=None</code>) it has no
   intrinsic-alignment contribution at all - only <code>LensingContribution</code>.
   Pass <code>ia_model="NLA"</code> explicitly for <code>NLAContribution</code> (the nonlinear
-  alignment model), <code>ia_model="TATT"</code> for <code>TATTContribution</code>, or
-  <code>ia_model="TATT-M"</code> for <code>TATTMContribution</code>.</li>
+  alignment model), <code>ia_model="TATT"</code> for <code>TATTContribution</code>,
+  <code>ia_model="TATT-M"</code> for <code>TATTMContribution</code>, or <code>ia_model="NLA-M"</code> for
+  <code>NLAMContribution</code>.</li>
 <li><code>LensingContribution</code>, <code>NLAContribution</code>: two of the <code>Contribution</code>s a
   <code>ShearTracer</code> can be built from.</li>
 <li><code>TATTContribution</code> (Eqs. 9-16 of Navarro-Gironés et al. 2026,
@@ -26228,6 +26229,9 @@ intrinsic-alignment options - lives in this one module:</p>
   red-galaxy fraction instead of <code>TATTContribution</code>'s single global
   A1/A2/bTA. Its per-bin amplitudes reach the Limber engine through
   <code>get_pk_terms</code> (<code>spectrum_engine.PkTerm</code>).</li>
+<li><code>NLAMContribution</code> (<code>ia_model="NLA-M"</code>): the <code>A2 = bTA = 0</code> limit of
+  TATT-M. Its per-bin amplitude lives in <code>compute_kernel</code>, as for NLA, so
+  it needs no one-loop kernels.</li>
 </ul>
 <p>Pass <code>loop_computer=PBJTATTLoopComputer(perturbations)</code> directly to
 <code>ShearTracer(..., ia_model="TATT"</code> (or <code>"TATT-M"</code>) <code>, tatt_loop_computer=
@@ -26727,6 +26731,8 @@ P_deltaI(z,k) = C1(z)*P_dd(z,k)
 IA literature convention; <code>ShearTracer.get_window_IA</code>'s NLA
 implementation already uses one constant this way with the same
 default value, 0.0134 - see Brown et al. 2002).</p>
+<p>Pairing with a different IA model (e.g. NLA, NLA-M, TATT-M) raises
+<code>ValueError</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -26953,12 +26959,9 @@ that get multiplied into a total no GI computation ever reads.</p>
 exactly to the II form when <code>other is self</code> (or another
 <code>TATTContribution</code> with identical parameters), and is the natural
 generalisation for a genuine cross-population II term otherwise.
-<code>other</code>'s C1/C1delta/C2 are used when it exposes them (i.e. it's
-also a <code>TATTContribution</code>); a plain <code>NLAContribution</code>
-(NLA) has no C1delta/C2 of its own, so it's treated as
-C1delta=C2=0 - the correct NLA limit, just cross-correlated against
-this contribution's full TATT terms rather than assuming both sides
-are identical.</p>
+The II branch only accepts another <code>TATTContribution</code>, whose own
+C1/C1delta/C2 are used; any other IA model (NLA, NLA-M, ...) raises
+<code>ValueError</code>.</p>
 <p>The <code>P_dd(z,k)</code> terms use the base spectrum of the fields the two
 sides trace (<code>bank.base</code>): <code>P_mm</code> against IA or lensing, the cb x
 matter cross spectrum against the galaxy-bias term of a
@@ -27043,7 +27046,7 @@ with per-bin C's. Because the amplitudes vary per bin, they are handed
 to the Limber engine as <code>PkTerm</code>s (<code>get_pk_terms</code>): one per-bin
 weighted kernel pair per term, as <code>NonLinearGalaxyBiasContribution</code>
 does for its per-bin biases.</p>
-<p>Pairing with a different IA model (NLA, TATT) raises <code>ValueError</code>.</p>
+<p>Pairing with a different IA model (NLA, NLA-M, TATT) raises <code>ValueError</code>.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -27254,6 +27257,168 @@ does for its per-bin biases.</p>
 
 
 
+<h5 id="cloelib.observables.photo.shear.NLAMContribution" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">NLAMContribution</span>
+
+
+<a href="#cloelib.observables.photo.shear.NLAMContribution" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">NLAMContribution</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution(tracer)">tracer</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer">ShearTracer</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution(alpha_M)">alpha_M</a></span><span class="p">:</span> <span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution(beta_M)">beta_M</a></span><span class="p">:</span> <span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution(log10_M0)">log10_M0</a></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">13.5</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution(C_IA)">C_IA</a></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0134</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+            <div style="display: none">
+              <a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.NLAMContribution" id="mermaid-link-cloelib.observables.photo.shear.NLAMContribution"></a>
+                  <a class="autorefs autorefs-internal" href="#cloelib.observables.photo.contributions.IntrinsicAlignmentContribution" id="mermaid-link-cloelib.observables.photo.contributions.IntrinsicAlignmentContribution"></a>
+            </div>
+            <pre class="mermaid"><code id="mermaid-diagram-cloelib.observables.photo.shear.NLAMContribution">
+              flowchart TD
+              cloelib.observables.photo.shear.NLAMContribution[NLAMContribution]
+              cloelib.observables.photo.contributions.IntrinsicAlignmentContribution[IntrinsicAlignmentContribution]
+
+                              cloelib.observables.photo.contributions.IntrinsicAlignmentContribution --> cloelib.observables.photo.shear.NLAMContribution
+                
+
+
+              click cloelib.observables.photo.shear.NLAMContribution href "" "cloelib.observables.photo.shear.NLAMContribution"
+              click cloelib.observables.photo.contributions.IntrinsicAlignmentContribution href "" "cloelib.observables.photo.contributions.IntrinsicAlignmentContribution"
+            </code></pre>
+            <script>
+              var diagram = document.getElementById('mermaid-diagram-cloelib.observables.photo.shear.NLAMContribution');
+              diagram.innerHTML = diagram.innerHTML.replace(/click ([\w.]+) href "" "\1"/g, function(match, nodeID, offset) {
+                try {
+                  const link = document.getElementById("mermaid-link-" + nodeID).href;
+                  return `click ${nodeID} href "${link}" "${nodeID}"`
+                } catch (e) {
+                  return '';
+                }
+              });
+            </script>
+
+
+        <p>NLA-M intrinsic alignments (Wright et al. 2025, arXiv:2503.19441).</p>
+<p>NLA with per-bin amplitudes set by halo mass and red fraction, i.e.
+TATT-M with <code>A2^i = bTA^i = 0</code>:</p>
+<div class="highlight"><pre><span></span><code>A1^i    = alphaM * (Mh^i/M0)^betaM
+C1^i(z) = -f_r^i * A1^i * C_IA * Omega_m0 / D(z)
+</code></pre></div>
+<p><code>P_II^{ij} = C1^i C1^j P_dd</code> has P_dd's k-shape, so, as for
+<code>NLAContribution</code>, the per-bin amplitude is part of <code>compute_kernel</code> and
+the engine uses the plain matter spectrum: no one-loop kernels and no
+<code>tatt_loop_computer</code>. <code>D(z)</code> follows NLA's convention
+(<code>ShearTracer.get_window_IA</code>): for a k-dependent growth factor, the
+second column of the backend's k-grid, a linear-regime scale even on
+nonlinear backends. TATT-M instead takes D(z) at k = 0.03 h/Mpc from
+linear perturbations, so on backends with a scale-dependent growth
+factor the TATT-M limit only holds up to this choice of k. There is no
+<code>(1+z)^eta</code> evolution.</p>
+<p>Pairing with <code>TATTContribution</code> or <code>TATTMContribution</code> raises
+<code>ValueError</code> (from their <code>get_effective_pk</code>/<code>get_pk_terms</code>).</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.NLAMContribution(tracer)" class="doc doc-heading doc-heading-parameter">              <b><code>tracer</code></b>
+<a href="#cloelib.observables.photo.shear.NLAMContribution(tracer)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><a class="autorefs autorefs-internal" href="#cloelib.observables.photo.shear.ShearTracer">ShearTracer</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>the owning <code>ShearTracer</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.NLAMContribution(alpha_M)" class="doc doc-heading doc-heading-parameter">              <b><code>alpha_M</code></b>
+<a href="#cloelib.observables.photo.shear.NLAMContribution(alpha_M)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="float">float</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>normalisation of the A1-halo mass relation.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.NLAMContribution(beta_M)" class="doc doc-heading doc-heading-parameter">              <b><code>beta_M</code></b>
+<a href="#cloelib.observables.photo.shear.NLAMContribution(beta_M)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="float">float</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>slope of the A1-halo mass relation.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.NLAMContribution(log10_M0)" class="doc doc-heading doc-heading-parameter">              <b><code>log10_M0</code></b>
+<a href="#cloelib.observables.photo.shear.NLAMContribution(log10_M0)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="float">float</span></code>, default:
+                  <code>13.5</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>halo-mass pivot, log10(Msun/h).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.photo.shear.NLAMContribution(C_IA)" class="doc doc-heading doc-heading-parameter">              <b><code>C_IA</code></b>
+<a href="#cloelib.observables.photo.shear.NLAMContribution(C_IA)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="float">float</span></code>, default:
+                  <code>0.0134</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>IA normalisation, as for <code>NLAContribution</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.photo.shear.NLAMContribution.compute_kernel" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">compute_kernel</span>
+
+
+<a href="#cloelib.observables.photo.shear.NLAMContribution.compute_kernel" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compute_kernel</span><span class="p">(</span><span class="n"><span title="cloelib.observables.photo.shear.NLAMContribution.compute_kernel(z)">z</span></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Per-bin NLA-M kernel <code>C1^i(z) * n_i(z) * H(z)/c</code>, shape <code>(n_bins, len(z))</code>.</p>
+
+          
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
 <h5 id="cloelib.observables.photo.shear.ShearTracer" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">ShearTracer</span>
 
@@ -27338,8 +27503,16 @@ optionally <code>.get("k1", 0.073)</code>/<code>.get("k2", 0.268)</code>/
 fiducial values, freeable like any other nuisance parameter),
 and per-bin <code>nuisance_params[f"log10_Mh_{i+1}"]</code>/
 <code>[f"f_r_{i+1}"]</code> for every tomographic bin - requires
-<code>tatt_loop_computer</code> like <code>"TATT"</code> does. Advanced use: pass a
-<code>Contribution</code> instance directly to use any other model.</p>
+<code>tatt_loop_computer</code> like <code>"TATT"</code> does. <code>"NLA-M"</code> builds an
+<code>NLAMContribution</code> (TATT-M with <code>A2 = bTA = 0</code>) from
+<code>["alphaM"]</code>, <code>["betaM"]</code>, optionally <code>.get("log10_M0", 13.5)</code>/
+<code>.get("CIA", 0.0134)</code>, and the same per-bin <code>log10_Mh_{i+1}</code>/
+<code>f_r_{i+1}</code>; it needs no <code>tatt_loop_computer</code>, and the NLA keys
+<code>AIA</code>/<code>EtaIA</code>/<code>z0IA</code> are ignored: the amplitude comes from the
+halo-mass power law (<code>alphaM</code>, <code>betaM</code>) and there is no redshift
+evolution.
+Advanced use: pass a <code>Contribution</code> instance directly to use any
+other model.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
@@ -27474,7 +27647,7 @@ generalized</code> integrates internally, exposed directly for
 inspection/plotting/validation (e.g. against an external code's own
 tabulated TATT spectra) without building a <code>SpectraBank</code> by hand.</p>
 <p>Raises <code>ValueError</code> for <code>ia_model=None</code> (no IA contribution) or
-<code>ia_model="NLA"</code> (whose P_II/P_deltaI share the matter Pk's
+<code>ia_model="NLA"</code>/<code>"NLA-M"</code> (whose P_II/P_deltaI share the matter Pk's
 k-shape by construction: the amplitude is applied directly inside
 <code>compute_kernel</code>, not exposed as a separate grid) - neither has
 any effective-Pk grid to return, with or without <code>bin_i</code>/<code>bin_j</code>.</p>
@@ -27573,8 +27746,10 @@ be omitted otherwise.</p>
 amplitude at the pivot redshift <code>z0IA</code> (optional nuisance
 parameter, default 0.62, as in the case of the TATT implementation). If the backend returns a
 scale-dependent growth factor, the second tabulated k column is used;
-otherwise its scale-independent result is used. TATT amplitudes are
-represented in effective spectra rather than by this NLA window.</p>
+otherwise its scale-independent result is used. TATT and TATT-M carry
+their amplitudes in their spectra (<code>get_effective_pk</code>/<code>get_pk_terms</code>),
+not in this window. <code>NLAMContribution.compute_kernel</code> uses the same
+D(z) convention as this method, so the two should be kept consistent.</p>
 
 
 <p><span class="doc-section-title">Parameters:</span></p>
@@ -28259,7 +28434,7 @@ then-irrelevant) kernel <em>values</em> this class's own tests check this
 against.</p>
 <p><code>P_g,delta</code> is used for every pairing with a non-density contribution
 (<code>LensingContribution</code>, <code>MagnificationContribution</code>, a CMB-lensing
-kernel, ...) except an <code>IntrinsicAlignmentContribution</code> (NLA or TATT):
+kernel, ...) except an <code>IntrinsicAlignmentContribution</code> (NLA, NLA-M or TATT):
 there, only the <em>linear</em>-bias term <code>b1 P_dd</code> is used (<code>get_pk_terms</code>
 returns a single <code>b1 * matter_pk</code> term, deferring the rest of the
 amplitude to the IA side's own kernel; an IA model with its own
@@ -29571,8 +29746,9 @@ without it simply isn't supported beyond Limber.</p>
 
 
         <p>Base class for every intrinsic-alignment model - the general "this is
-an IA contribution" type. <code>NLAContribution</code>, <code>TATTContribution</code> and
-<code>TATTMContribution</code> (<code>photo/shear.py</code>) are its concrete models today; a
+an IA contribution" type. <code>NLAContribution</code>, <code>NLAMContribution</code>,
+<code>TATTContribution</code> and <code>TATTMContribution</code> (<code>photo/shear.py</code>) are its
+concrete models today; a
 future IA model would be another subclass here, not an unrelated name.</p>
 <p>Lets a contribution ask "is the other side of this pairing also IA?" -
 e.g. TATT needs its II-only one-loop terms (Eq. 14 of Navarro-Gironés

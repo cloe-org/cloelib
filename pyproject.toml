@@ -46,6 +46,7 @@ baccoemu = ["baccoemu"]
 hiclassy = ["hiclassy==3.3.4"]
 emantis = ["emantis>=1.2.1"]
 pbjcosmo = ["pbjcosmo"]
+pybird = ["pybird-lss"]
 fastpt = ["fast-pt"]
 FlamingoBaryonResponseEmulator = ["FlamingoBaryonResponseEmulator"]
 # EuclidEmulator3 is not on PyPI yet: pip install git+ssh://git@github.com/garico92/euclidemulator3.git

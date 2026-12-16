@@ -27,7 +27,7 @@ Common to both:
   the total neutrino mass (both emulators assume three degenerate species);
 * the boost is emulated once per cosmology for all its redshifts and extended
   outside the emulated ranges with power laws in ``k`` and ``1 + z``
-  (``cloelib.auxiliary.extrapolator.extend_spectra``);
+  (``cloelib.utils.extrapolator.extend_spectra``);
 * ``delta_ln_z`` (default ``DEFAULT_DELTA_LN_Z = 0.036``): the
   boost is emulated at redshifts uniform in ``ln(1 + z)`` over the requested
   range, at most ``delta_ln_z`` apart (at least 4 of them), with cubic interpolation in z of
@@ -76,7 +76,7 @@ from cloelib.cosmology.cosmology import (
     Perturbations,
     WithWavenumberGrid,
 )
-from cloelib.auxiliary.extrapolator import extend_spectra
+from cloelib.utils.extrapolator import extend_spectra
 
 from scipy import interpolate
 

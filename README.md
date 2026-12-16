@@ -57,7 +57,7 @@ We welcome feedback from the **Euclid community** and beyond to refine and impro
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
 | [camb](https://camb.readthedocs.io)                           | [camb](https://camb.readthedocs.io)                                                             | [comet-emu](https://comet-emu.readthedocs.io/en/latest/index.html) |
 | [class](https://github.com/lesgourg/class_public)             | [class](https://github.com/lesgourg/class_public)                                               | [pbjcosmo](https://chiaramoretti.gitlab.io/pbj/)                   |
-| [mochi_class](https://github.com/mcataneo/mochi_class_public) | [HMCode2020emu](https://github.com/MariaTsedrik/HMcode2020Emu.git)                              | NA                                                                 |
+| [mochi_class](https://github.com/mcataneo/mochi_class_public) | [HMCode2020emu](https://github.com/MariaTsedrik/HMcode2020Emu.git)                              | [pybird](https://github.com/pierrexyz/pybird)                      |
 | [mgclass](https://gitlab.com/zizgitlab/mgclass--ii)           | [cosmopower-jax](https://github.com/dpiras/cosmopower-jax.git)                                  | NA                                                                 |
 | NA                                                            | [euclidemu2](https://github.com/PedroCarrilho/EuclidEmulator2/tree/pywrapper)                   | NA                                                                 |
 | NA                                                            | [BACCOemu](https://bitbucket.org/rangulo/baccoemu/)                                             | NA                                                                 |
@@ -130,13 +130,13 @@ pip install camb classy comet-emu euclidemu2 pylevin mpmath tensorflow tf-keras 
 - **If `cloelib` installed from the local clone**:
 
 ```sh
-pip install .[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]
+pip install .[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,pybird,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]
 ```
 
 > **💡 Pro Tip:** Some shells struggle with brackets. Try quotes if needed:
 >
 > ```sh
-> pip install ."[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]"
+> pip install ."[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,pybird,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]"
 > ```
 
 The `react` extra installs the TensorFlow support needed by the ReACT modified-gravity boost module; [`MGEmu`](https://github.com/nebblu/MGEmus.git) itself is installed in step 5.
@@ -274,7 +274,7 @@ This project follows the [all-contributors](https://github.com/all-contributors/
       <td align="center" valign="top" width="20%"><a href="https://github.com/ktanidis"><img src="https://avatars.githubusercontent.com/u/60473500?v=4&size=100" width="100px" height="100px" alt="Konstantinos Tanidis"/><br /><sub><b>Konstantinos Tanidis</b></sub></a><br /><a href="#code-ktanidis" title="Code">💻</a></td>
       <td align="center" valign="top" width="20%"><a href="https://chaitanyachawak.github.io/"><img src="https://avatars.githubusercontent.com/u/55046588?v=4&size=100" width="100px" height="100px" alt="Chaitanya"/><br /><sub><b>Chaitanya</b></sub></a><br /><a href="#code-ChaitanyaChawak" title="Code">💻</a> <a href="#bug-ChaitanyaChawak" title="Bug reports">🐛</a> <a href="#review-ChaitanyaChawak" title="Reviewed Pull Requests">👀</a></td>
       <td align="center" valign="top" width="20%"><a href="https://github.com/raphkou"><img src="https://avatars.githubusercontent.com/u/61792335?v=4&size=100" width="100px" height="100px" alt="raphkou"/><br /><sub><b>raphkou</b></sub></a><br /><a href="#bug-raphkou" title="Bug reports">🐛</a> <a href="#code-raphkou" title="Code">💻</a> <a href="#ideas-raphkou" title="Ideas, Planning, & Feedback">🤔</a> <a href="#doc-raphkou" title="Documentation">📖</a> <a href="#review-raphkou" title="Reviewed Pull Requests">👀</a></td>
-      <td align="center" valign="top" width="20%"><a href="https://github.com/ivansladoljev"><img src="https://avatars.githubusercontent.com/u/144113061?v=4&size=100" width="100px" height="100px" alt="Ivan Sladoljev"/><br /><sub><b>Ivan Sladoljev</b></sub></a><br /><a href="#code-ivansladoljev" title="Code">💻</a> <a href="#ideas-ivansladoljev" title="Ideas, Planning, & Feedback">🤔</a></td>
+      <td align="center" valign="top" width="20%"><a href="https://github.com/ivansladoljev"><img src="https://avatars.githubusercontent.com/u/144113061?v=4&size=100" width="100px" height="100px" alt="Ivan Sladoljev"/><br /><sub><b>Ivan Sladoljev</b></sub></a><br /><a href="#code-ivansladoljev" title="Code">💻</a> <a href="#ideas-ivansladoljev" title="Ideas, Planning, & Feedback">🤔</a> <a href="#review-ivansladoljev" title="Reviewed Pull Requests">👀</a></td>
     </tr>
     <tr>
       <td align="center" valign="top" width="20%"><a href="https://github.com/NastassiaG"><img src="https://avatars.githubusercontent.com/u/107264848?v=4&size=100" width="100px" height="100px" alt="NastassiaG"/><br /><sub><b>NastassiaG</b></sub></a><br /><a href="#code-NastassiaG" title="Code">💻</a> <a href="#bug-NastassiaG" title="Bug reports">🐛</a> <a href="#ideas-NastassiaG" title="Ideas, Planning, & Feedback">🤔</a></td>
@@ -324,6 +324,10 @@ This project follows the [all-contributors](https://github.com/all-contributors/
       <td align="center" valign="top" width="20%"><a href="https://github.com/vilasinits"><img src="https://avatars.githubusercontent.com/u/29410673?v=4&size=100" width="100px" height="100px" alt="Vilasini Tinnaneri"/><br /><sub><b>Vilasini Tinnaneri</b></sub></a><br /><a href="#code-vilasinits" title="Code">💻</a> <a href="#ideas-vilasinits" title="Ideas, Planning, & Feedback">🤔</a></td>
       <td align="center" valign="top" width="20%"><a href="http://www.alessiospuriomancini.org"><img src="https://avatars.githubusercontent.com/u/16155457?v=4&size=100" width="100px" height="100px" alt="Alessio Spurio Mancini"/><br /><sub><b>Alessio Spurio Mancini</b></sub></a><br /><a href="#review-alessiospuriomancini" title="Reviewed Pull Requests">👀</a></td>
       <td align="center" valign="top" width="20%"><a href="https://leonorlisboa.github.io/"><img src="https://avatars.githubusercontent.com/u/173699770?v=4&size=100" width="100px" height="100px" alt="Leonor N. L. Simões"/><br /><sub><b>Leonor N. L. Simões</b></sub></a><br /><a href="#review-LeonorLisboa" title="Reviewed Pull Requests">👀</a></td>
+    </tr>
+    <tr>
+      <td align="center" valign="top" width="20%"><a href="https://github.com/MarcoMarinucci"><img src="https://avatars.githubusercontent.com/u/62067824?v=4&size=100" width="100px" height="100px" alt="Marco Marinucci"/><br /><sub><b>Marco Marinucci</b></sub></a><br /><a href="#code-MarcoMarinucci" title="Code">💻</a> <a href="#ideas-MarcoMarinucci" title="Ideas, Planning, & Feedback">🤔</a></td>
+      <td align="center" valign="top" width="20%"><a href="https://github.com/pierrexyz"><img src="https://avatars.githubusercontent.com/u/27974627?v=4&size=100" width="100px" height="100px" alt="Pierre Zhang"/><br /><sub><b>Pierre Zhang</b></sub></a><br /><a href="#review-pierrexyz" title="Reviewed Pull Requests">👀</a> <a href="#mentoring-pierrexyz" title="Mentoring">🧑‍🏫</a></td>
     </tr>
   </tbody>
 </table>

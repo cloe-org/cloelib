@@ -477,7 +477,8 @@
       "profile": "https://github.com/ivansladoljev",
       "contributions": [
         "code",
-        "ideas"
+        "ideas",
+        "review"
       ]
     },
     {
@@ -832,6 +833,26 @@
       "profile": "https://leonorlisboa.github.io/",
       "contributions": [
         "review"
+      ]
+    },
+    {
+      "login": "MarcoMarinucci",
+      "name": "Marco Marinucci",
+      "avatar_url": "https://avatars.githubusercontent.com/u/62067824?v=4",
+      "profile": "https://github.com/MarcoMarinucci",
+      "contributions": [
+        "code",
+        "ideas"
+      ]
+    },
+    {
+      "login": "pierrexyz",
+      "name": "Pierre Zhang",
+      "avatar_url": "https://avatars.githubusercontent.com/u/27974627?v=4",
+      "profile": "https://github.com/pierrexyz",
+      "contributions": [
+        "review",
+        "mentoring"
       ]
     }
   ]

@@ -854,6 +854,15 @@
         "review",
         "mentoring"
       ]
+    },
+    {
+      "login": "louisl3grand",
+      "name": "Louis Legrand",
+      "avatar_url": "https://avatars.githubusercontent.com/u/50632020?v=4",
+      "profile": "https://louisl3grand.github.io/",
+      "contributions": [
+        "code"
+      ]
     }
   ]
 }

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as C_KM_S
 from cloelib.observables.photo.positions import PositionsTracer
 from cloelib.observables.photo.positions_Weyl import (
     PositionsTracer_Weyl_GC,
@@ -20,8 +20,6 @@ from cloelib.observables.photo.positions_Weyl import (
 )
 
 import cloelib.observables.photo.positions_Weyl as weyl_module
-
-C_KM_S = SPEED_OF_LIGHT / 1000.0
 
 
 @pytest.fixture

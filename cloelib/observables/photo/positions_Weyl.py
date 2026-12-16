@@ -8,7 +8,7 @@ All classes are compatible with the Tracer protocol.
 """
 
 # cloelib imports
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
 from cloelib.cosmology.cosmology import Perturbations
 from cloelib.observables.photo.positions import (
     PositionsTracer,
@@ -16,15 +16,12 @@ from cloelib.observables.photo.positions import (
     get_photo_rsd,
 )
 from cloelib.observables.photo.shear import ShearTracer
-from cloelib.auxiliary.geometry import transverse_distance
+from cloelib.utils.geometry import transverse_distance
 
 
 # General imports
 import jax.numpy as np
 
-
-# UNITS
-c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
 
 # NOTE WEYL PROJECT: No changes to ShearTracer class --> import from usual photo.py file
 

@@ -21,8 +21,8 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from cloelib.auxiliary.chebyshev import chebyshev_points_interval
-from cloelib.auxiliary.t_tildes import NonLimberGrid, TTildeStore, directory_name
+from cloelib.utils.chebyshev import chebyshev_points_interval
+from cloelib.utils.t_tildes import NonLimberGrid, TTildeStore, directory_name
 from cloelib.cosmology.jax_cosmology import (
     JAXBackground,
     JAXNonLinearPerturbations,

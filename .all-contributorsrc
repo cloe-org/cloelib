@@ -477,7 +477,8 @@
       "profile": "https://github.com/ivansladoljev",
       "contributions": [
         "code",
-        "ideas"
+        "ideas",
+        "review"
       ]
     },
     {
@@ -831,7 +832,8 @@
       "avatar_url": "https://avatars.githubusercontent.com/u/173699770?v=4",
       "profile": "https://leonorlisboa.github.io/",
       "contributions": [
-        "review"
+        "review",
+        "bug"
       ]
     },
     {
@@ -861,6 +863,15 @@
       "profile": "https://github.com/GreenPlanck",
       "contributions": [
         "review"
+      ]
+    },
+    {
+      "login": "louisl3grand",
+      "name": "Louis Legrand",
+      "avatar_url": "https://avatars.githubusercontent.com/u/50632020?v=4",
+      "profile": "https://louisl3grand.github.io/",
+      "contributions": [
+        "code"
       ]
     }
   ]

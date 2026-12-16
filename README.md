@@ -323,6 +323,9 @@ This project follows the [all-contributors](https://github.com/all-contributors/
       <td align="center" valign="top" width="20%"><a href="http://www.alessiospuriomancini.org"><img src="https://avatars.githubusercontent.com/u/16155457?v=4&size=100" width="100px" height="100px" alt="Alessio Spurio Mancini"/><br /><sub><b>Alessio Spurio Mancini</b></sub></a><br /><a href="#review-alessiospuriomancini" title="Reviewed Pull Requests">👀</a></td>
       <td align="center" valign="top" width="20%"><a href="https://leonorlisboa.github.io/"><img src="https://avatars.githubusercontent.com/u/173699770?v=4&size=100" width="100px" height="100px" alt="Leonor N. L. Simões"/><br /><sub><b>Leonor N. L. Simões</b></sub></a><br /><a href="#review-LeonorLisboa" title="Reviewed Pull Requests">👀</a></td>
     </tr>
+    <tr>
+      <td align="center" valign="top" width="20%"><a href="https://github.com/MarcoMarinucci"><img src="https://avatars.githubusercontent.com/u/62067824?v=4&size=100" width="100px" height="100px" alt="Marco Marinucci"/><br /><sub><b>Marco Marinucci</b></sub></a><br /><a href="#code-MarcoMarinucci" title="Code">💻</a> <a href="#ideas-MarcoMarinucci" title="Ideas, Planning, & Feedback">🤔</a></td>
+    </tr>
   </tbody>
 </table>
 

@@ -398,6 +398,35 @@ def test_tatt_matches_legacy_nla_end_to_end(cosmo_setup):
     )
 
 
+def test_tatt_nla_pairing_raises(cosmo_setup):
+    """Pairing a TATT tracer with an NLA tracer raises, in either order.
+    NLA's amplitude is in its kernel, so TATT cannot combine it with its own
+    C1 (it used to reuse its own C1, giving C1_TATT^2 * C1_NLA, #734)."""
+    perturbations, z = cosmo_setup
+    dndz = np.ones((1, len(z)))
+    dndz /= np.trapezoid(dndz, z, axis=1)[:, None]
+    nla_tracer = ShearTracer(
+        perturbations=perturbations,
+        dndz=dndz,
+        z=z,
+        nuisance_params=_shear_nuisance(1),
+        ia_model="NLA",
+    )
+    tatt_tracer = ShearTracer(
+        perturbations=perturbations,
+        dndz=dndz,
+        z=z,
+        nuisance_params=_shear_nuisance(1, A2IA=0.5, bTA=0.3),
+        ia_model="TATT",
+        tatt_loop_computer=_StubTATTLoopComputer(perturbations),
+    )
+    ells = np.logspace(1.0, np.log10(200), 6)
+    ks = np.asarray(perturbations.k)
+    for t1, t2 in ((nla_tracer, tatt_tracer), (tatt_tracer, nla_tracer)):
+        with pytest.raises(ValueError, match="cannot be paired with NLAContribution"):
+            AngularTwoPoint(t1, t2).get_Cl(ells, 0, ks)
+
+
 def test_generalized_engine_uses_pcb_like_legacy(cosmo_setup):
     """`PositionsTracer(use_Pcb=True)` x TATT-shear (generalized engine) must
     reproduce `PositionsTracer(use_Pcb=True)` x NLA-shear (legacy path) in

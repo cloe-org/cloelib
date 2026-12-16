@@ -545,6 +545,48 @@ def test_get_cl_has_the_correction(tracer_perturbations, fake_default_store):
     )
 
 
+def test_nla_m_matches_nla_beyond_limber(tracer_perturbations, fake_default_store):
+    """NLA-M works with `ell_nonlimber_max` and, with the same amplitude in
+    every bin (log10_Mh = log10_M0, f_r = 1), gives NLA's beyond-Limber C_ell
+    with EtaIA = 0."""
+
+    def shear(ia_model, ia_params):
+        nuisance = {
+            **{f"multiplicative_bias_{i + 1}": m for i, m in enumerate(M_BIAS)},
+            **{f"dz_shear_{i + 1}": 0.0 for i in range(2)},
+            **{f"width_shear_{i + 1}": 1.0 for i in range(2)},
+            "CIA": 0.0134,
+            **ia_params,
+        }
+        return ShearTracer(
+            perturbations=tracer_perturbations,
+            dndz=_dndz(),
+            z=Z_TRACER,
+            nuisance_params=nuisance,
+            ia_model=ia_model,
+        )
+
+    nla = shear("NLA", {"AIA": 1.3, "EtaIA": 0.0})
+    nla_m = shear(
+        "NLA-M",
+        {
+            "alphaM": 1.3,
+            "betaM": 0.5,
+            **{f"log10_Mh_{i + 1}": 13.5 for i in range(2)},
+            **{f"f_r_{i + 1}": 1.0 for i in range(2)},
+        },
+    )
+    ell_max = float(FAKE_ELLS[1])
+    ells = jnp.asarray(FAKE_ELLS)
+    cl_nla = AngularTwoPoint(nla, nla, ell_nonlimber_max=ell_max).get_Cl_tensor(
+        ells, None, KS
+    )
+    cl_nla_m = AngularTwoPoint(nla_m, nla_m, ell_nonlimber_max=ell_max).get_Cl_tensor(
+        ells, None, KS
+    )
+    np.testing.assert_allclose(cl_nla_m, cl_nla, rtol=1e-10)
+
+
 # ---------------------------------------------------------------------------
 # jax.jit and jax.grad, with the cosmology built inside the function
 # ---------------------------------------------------------------------------

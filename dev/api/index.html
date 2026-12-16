@@ -1425,6 +1425,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cloelib.observables.spectro.PyBird_spectro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;PyBird_spectro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cloelib.observables.spectro.spectro" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2277,6 +2288,17 @@
     <span class="md-ellipsis">
       
         <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;PBJ_spectro
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cloelib.observables.spectro.PyBird_spectro" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;PyBird_spectro
       
     </span>
   </a>
@@ -26060,7 +26082,7 @@ The Tracer protocol is used to define photometric and gravitational-wave
 observables.
 The SpectroPower protocol is used to define Spectroscopic observables.</p>
 <p>Supported External Codes:
-- <strong>SpectroPower</strong>: <code>comet-emu</code>, <code>PBJ</code>
+- <strong>SpectroPower</strong>: <code>comet-emu</code>, <code>PBJ</code>, <code>PyBird</code>
 - <strong>Tracers</strong>: <code>ShearTracer</code>, <code>PositionsTracer</code>, <code>GWNumberCountsTracer</code>,
   <code>GWWeakLensingTracer</code></p>
 
@@ -31806,13 +31828,14 @@ intrinsic alignment, or multiplicative shear factor in this tracer.</p>
     <div class="doc doc-contents first">
 
         <p>Spectroscopic-probe interfaces: the <code>SpectroPower</code> protocol and its
-PT/emulator backends (PBJ, Comet).</p>
+PT/emulator backends (PBJ, PyBird, Comet).</p>
 <p><code>spectro.spectro</code> holds the <code>SpectroPower</code> protocol itself;
-<code>spectro.PBJ_spectro</code>, <code>spectro.CometEFT_spectro</code>, <code>spectro.CometVDG_spectro</code>
-each hold one backend implementing it. Grouped together here for file-tree
-organization; moved from the old flat <code>cloelib/observables/PBJ_spectro.py</code>/
-<code>CometEFT_spectro.py</code>/<code>CometVDG_spectro.py</code> (imports updated at every call
-site - no back-compat shims left at the old paths).</p>
+<code>spectro.PBJ_spectro</code>, <code>spectro.PyBird_spectro</code>, <code>spectro.CometEFT_spectro</code>
+and <code>spectro.CometVDG_spectro</code> each hold one backend implementing it. Grouped
+together here for file-tree organization; moved from the old flat
+<code>cloelib/observables/PBJ_spectro.py</code>/<code>CometEFT_spectro.py</code>/<code>CometVDG_spectro.py</code>
+(imports updated at every call site - no back-compat shims left at the old
+paths).</p>
 
           
 
@@ -32819,6 +32842,616 @@ term_list: list
 <h6 id="cloelib.observables.spectro.PBJ_spectro.PBJSpectroPower.Pk2d_term_rsd--returns">Returns<a class="headerlink" href="#cloelib.observables.spectro.PBJ_spectro.PBJSpectroPower.Pk2d_term_rsd--returns" title="Permanent link">&para;</a></h6>
 <p>Pk2d: np.ndarray
     2D power spectrum of specific terms</p>
+
+          
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h4 id="cloelib.observables.spectro.PyBird_spectro" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-module"></code>            <span class="doc doc-object-name doc-module-name">PyBird_spectro</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro" class="headerlink" title="Permanent link">&para;</a></h4>
+
+    <div class="doc doc-contents first">
+
+        <p>Interface of Legendre Multipoles with PyBird.</p>
+
+          
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h5 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">PyBirdLinearPerturbations</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations" class="headerlink" title="Permanent link">&para;</a></h5>
+
+
+    <div class="doc doc-contents ">
+
+            <div style="display: none">
+              <a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations" id="mermaid-link-cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations"></a>
+                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations" id="mermaid-link-cloelib.cosmology.cosmology.Perturbations"></a>
+            </div>
+            <pre class="mermaid"><code id="mermaid-diagram-cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations">
+              flowchart TD
+              cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations[PyBirdLinearPerturbations]
+              cloelib.cosmology.cosmology.Perturbations[Perturbations]
+
+                              cloelib.cosmology.cosmology.Perturbations --> cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations
+                
+
+
+              click cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations href "" "cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations"
+              click cloelib.cosmology.cosmology.Perturbations href "" "cloelib.cosmology.cosmology.Perturbations"
+            </code></pre>
+            <script>
+              var diagram = document.getElementById('mermaid-diagram-cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations');
+              diagram.innerHTML = diagram.innerHTML.replace(/click ([\w.]+) href "" "\1"/g, function(match, nodeID, offset) {
+                try {
+                  const link = document.getElementById("mermaid-link-" + nodeID).href;
+                  return `click ${nodeID} href "${link}" "${nodeID}"`
+                } catch (e) {
+                  return '';
+                }
+              });
+            </script>
+
+
+        <p>The <code>Perturbations</code> interface plus the extras <code>PyBirdSpectroPower</code> uses.</p>
+<p><code>.z</code> and the <code>hubble_units</code>/<code>k_hunit</code> keywords of <code>matter_power_spectrum_cb</code>
+are not part of <code>Perturbations</code> (not every backend provides them), but the
+Boltzmann-code backends PyBird is used with (CAMB, CLASS and variants) do.</p>
+
+          
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.z" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">z</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.z" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">z</span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Redshift grid the linear quantities were computed on.</p>
+
+          
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.background" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">background</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.background" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">background</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Store background obj.</p>
+
+          
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum</span><span class="p">(</span><span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum(ks)">ks</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum(hubble_units)">hubble_units</span></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum(k_hunit)">k_hunit</span></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Linear total-matter power spectrum.</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum_cb</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum_cb</span><span class="p">(</span><span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb(ks)">ks</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb(hubble_units)">hubble_units</span></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.matter_power_spectrum_cb(k_hunit)">k_hunit</span></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Linear cdm+baryon power spectrum.</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_factor</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_factor</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Evaluate the dimensionless growth factor at redshifts and wavenumbers.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(zs)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>One-dimensional NumPy or JAX array of redshifts, with
+shape <code>(nz,)</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_factor(ks)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>One-dimensional NumPy or JAX array of wavenumbers in
+<code>1/Mpc</code>, with shape <code>(nk,)</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<b><code>T</code></b> (              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+)          –
+          <div class="doc-md-description">
+            <p>NumPy or JAX array of growth-factor values. Scale-dependent</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>backends generally return shape <code>(nz, nk)</code>; scale-independent</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>backends may return shape <code>(nz,)</code>. The growth factor is</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>conventionally normalized to unity at redshift zero. Consult the</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>concrete backend when relying on a particular shape or</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>normalization convention.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_rate</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_rate</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Calculate the growth rate for given redshifts and wavenumbers.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(zs)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>One-dimensional NumPy or JAX array of redshifts,
+with shape <code>(nz,)</code>. If <code>None</code>, implementations use the
+redshift grid they were built on; implementations without a
+default grid may raise <code>ValueError</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.growth_rate(ks)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>One-dimensional NumPy or JAX array of wavenumbers
+in <code>1/Mpc</code>, with shape <code>(nk,)</code>. If <code>None</code>, return the
+growth rate as a function of redshift only.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<b><code>T</code></b> (              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+)          –
+          <div class="doc-md-description">
+            <p>NumPy or JAX array of growth-rate values. With <code>ks=None</code>, the</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>shape is <code>(nz,)</code>; with wavenumbers supplied, the shape is</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p><code>(nz, nk)</code>. Scale-independent growth rates are broadcast along</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+              <code><span title="cloelib.cosmology.cosmology.T">T</span></code>
+          –
+          <div class="doc-md-description">
+            <p>the wavenumber axis.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.sigma8_0" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">sigma8_0</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations.sigma8_0" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">sigma8_0</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="float">float</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Retrieve sigma8 at z=0.</p>
+
+          
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h5 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">PyBirdSpectroPower</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">PyBirdSpectroPower</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(linear_perturbations)">linear_perturbations</a></span><span class="p">:</span> <span class="n"><span title="typing.Union">Union</span></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations">PyBirdLinearPerturbations</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></span><span class="p">],</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(nuisance_parameters)">nuisance_parameters</a></span><span class="p">:</span> <span class="n"><span title="dict">dict</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(redshift)">redshift</a></span><span class="p">:</span> <span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(mg_settings)">mg_settings</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="dict">dict</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+
+
+        <p>Class to retrieve <span class="arithmatex">\(P(k,\mu)\)</span> with the EFT model from PyBird</p>
+
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(linear_perturbations)" class="doc doc-heading doc-heading-parameter">              <b><code>linear_perturbations</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(linear_perturbations)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Union">Union</span>[<a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdLinearPerturbations">PyBirdLinearPerturbations</a>, <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>Perturbations object containing
+cosmology, linear power spectrum, redshift and growth functions. With <code>mg_settings</code>, a Background
+object is enough: PyBird then computes the linear power spectrum itself with CLASS, and passing
+the Background avoids running the Boltzmann solver twice.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(nuisance_parameters)" class="doc doc-heading doc-heading-parameter">              <b><code>nuisance_parameters</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(nuisance_parameters)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="dict">dict</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Dictionary containing bias and counterterm parameters</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(redshift)" class="doc doc-heading doc-heading-parameter">              <b><code>redshift</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(redshift)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="float">float</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>single redshift in which to evaluate PyBird</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(mg_settings)" class="doc doc-heading doc-heading-parameter">              <b><code>mg_settings</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower(mg_settings)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="dict">dict</span></code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Optional beyond-LCDM model, passed as-is to PyBird: <code>"mg_model"</code> (PyBird model
+name, e.g. <code>"nDGP"</code>) plus the PyBird options of that model, e.g.
+<code>{"mg_model": "nDGP", "logOmegarc": -1.0}</code>. PyBird then computes the linear power spectrum and
+growth with CLASS and exact time dependence, instead of taking them from <code>linear_perturbations</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.rename_nuisance_parameters" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">rename_nuisance_parameters</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.rename_nuisance_parameters" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">rename_nuisance_parameters</span><span class="p">(</span><span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.rename_nuisance_parameters(params)">params</span></span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>PBJ/Comet to PyBird convention</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">Pk2d_rsd</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">Pk2d_rsd</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(k)">k</a></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(mu)">mu</a></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>2D power spectrum from couplings of density and velocity fields.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(k)" class="doc doc-heading doc-heading-parameter">              <b><code>k</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(k)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Wavenumber</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h7 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(mu)" class="doc doc-heading doc-heading-parameter">              <b><code>mu</code></b>
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_rsd(mu)" class="headerlink" title="Permanent link">&para;</a></h7>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Angle (cosinus) to the line of sight</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<b><code>Pk2d_rsd</code></b> (              <code><span title="numpy.ndarray">ndarray</span></code>
+)          –
+          <div class="doc-md-description">
+            <p>2D power spectrum from couplings of density and velocity fields</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">Pk2d_term_rsd</span>
+
+
+<a href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd" class="headerlink" title="Permanent link">&para;</a></h6>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">Pk2d_term_rsd</span><span class="p">(</span><span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd(k)">k</span></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd(mu)">mu</span></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><span title="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd(term_list)">term_list</span></span><span class="p">:</span> <span class="n"><span title="list">list</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>2D power spectrum for a subset of specific diagrams of the loop expansion,
+corresponding to linear parameters that can be analytically marginalised over.</p>
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd--parameters">Parameters<a class="headerlink" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd--parameters" title="Permanent link">&para;</a></h6>
+<p>k: np.ndarray
+    Wavenumber
+mu: np.ndarray
+    Angle (cosinus) to the line of sight
+term_list: list
+    Identifiers of loop diagrams.
+    Available options: 'bG3', 'c0', 'c2', 'c4', 'ck4'</p>
+<h6 id="cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd--returns">Returns<a class="headerlink" href="#cloelib.observables.spectro.PyBird_spectro.PyBirdSpectroPower.Pk2d_term_rsd--returns" title="Permanent link">&para;</a></h6>
+<p>Pk2d: np.ndarray
+    2D power spectrum of specific terms, in the order of <code>term_list</code></p>
 
           
 

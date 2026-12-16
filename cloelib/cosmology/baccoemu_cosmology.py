@@ -648,7 +648,7 @@ class BACCOemuBaryonBoostMixin(BaryonBoostMixin):
         # `RectBivariateSpline` holds its boundary value outside the knot span
         # instead of extrapolating, which turns B(k) into a flat, unphysical
         # tail beyond the emulator range. Extend the boost with a power law
-        # first, and interpolate in log k, following `EE2NonLinearPerturbations`.
+        # first, and interpolate in log k, following `EENonLinearPerturbations`.
         k_out, z_out, boost_out = extend_spectra(
             k_phys,
             z_emu,

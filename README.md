@@ -78,7 +78,7 @@ Several optional dependencies enhance **cloelib** capabilities:
 - **`tensorflow`** – Needed for certain emulator backends (i.e: `HMCode2020emu`)
 - **`baccoemu`** – Required for BACCOemu nonlinear and baryonic perturbations
 - **`FlamingoBaryonResponseEmulator`** – Required for FLAMINGO baryonic suppression
-- **`euclidemulator3`** – Required for EuclidEmulator3 linear, HMcode and nonlinear perturbations
+- **`euclidemulator3`** (>= 0.5.3) – Required for the EuclidEmulator nonlinear perturbations with `emulator="EE3"` (the default emulator, EuclidEmulator2, needs `euclidemu2`); EE3 will become the default once `euclidemulator3` is on PyPI
 
 These are not included in the default installation but can be installed as shown below.
 

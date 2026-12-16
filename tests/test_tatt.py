@@ -684,7 +684,7 @@ def test_pbj_tatt_resolves_linear_source_from_nonlinear_perturbations(
     tracer already has - not a separately-tracked linear one - and resolve
     the actual linear source itself via `.linearperturbations` when present
     (every nonlinear backend built from a separate linear one sets it:
-    `HMemuNonLinearPerturbations`, `EE2NonLinearPerturbations`,
+    `HMemuNonLinearPerturbations`, `EENonLinearPerturbations`,
     `BACCOemuNonLinearPerturbations`, `EmantisFofrNonLinearPerturbations`,
     `JAXNonLinearPerturbations`), accepting the given object directly only
     when it's itself a recognized `*LinearPerturbations` backend (i.e. it's

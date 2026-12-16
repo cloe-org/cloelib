@@ -248,7 +248,7 @@ class WithWavenumberGrid(Protocol):
     `.k` is deliberately not part of the `Perturbations` protocol (see its
     docstring). Boost-style implementations that need the wavenumber grid
     their `linearperturbations` argument was built on (e.g.
-    `EE2NonLinearPerturbations`, `MGemuNonlinearBoost`,
+    `EENonLinearPerturbations`, `MGemuNonlinearBoost`,
     `TabulatedNonlinearBoost`) type that argument against this narrower
     protocol instead of the full `Perturbations`, since not every
     `Perturbations` implementation sets `.k`.

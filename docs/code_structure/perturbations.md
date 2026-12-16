@@ -68,11 +68,11 @@ Pairing a `PositionsTracer(use_Pcb=True)` with a tracer of the total matter (len
 
 with $f_{cb} = \Omega_{cb,0} / \Omega_{m,0}$. A backend declares the prescription whose condition its own non-linear $P_{mm}$ and $P_{cb}$ satisfy. How much the two prescriptions differ depends on the backend: at $m_\nu = 0.15$ eV, about $3 \times 10^{-4}$ in the cross spectrum for CAMB, at most $2 \times 10^{-3}$ for the emulators and about $1\%$ for CLASS with HMcode2020.
 
-| Prescription          | Backends                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `CB_CROSS_CORRELATED` | all linear backends; CAMB, HMcode2020Emu and CosmoPowerJAX (`NonLinear`, `NonLinearHalofit`) non-linear |
-| `CB_CROSS_LINEAR_NU`  | EE2, BACCOemu, JAX; CLASS, hi_class, MGCLASS and mochi_class non-linear                                 |
-| that of the baseline  | MG-CosmoPowerJAX non-linear and emantis                                                                 |
+| Prescription          | Backends                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `CB_CROSS_CORRELATED` | all linear backends; CAMB, HMcode2020Emu, EuclidEmulator3 and CosmoPowerJAX (`NonLinear`, `NonLinearHalofit`) non-linear |
+| `CB_CROSS_LINEAR_NU`  | EuclidEmulator2, BACCOemu, JAX; CLASS, hi_class, MGCLASS and mochi_class non-linear                                      |
+| that of the baseline  | MG-CosmoPowerJAX non-linear and emantis                                                                                  |
 
 - **Emulators** (HMcode2020Emu, CosmoPowerJAX): $P_{mm}^{NL}$ and $P_{cb}^{NL}$ are emulated separately, and at $m_\nu \lesssim 0.15$ eV the two conditions cannot be told apart within the emulation accuracy ($\sim 10^{-3}$). At higher masses the HMcode-based emulators follow the uniform boost of CAMB, so they are `correlated`. For the CosmoPowerJAX halofit sector the check is inconclusive; it shares the label of the HMcode one.
 - **CLASS family** (CLASS, `hi_class`, MGCLASS, `mochi_class`): the non-linear model (halofit/HMcode) is run on $P_{cb}$ separately from $P_{mm}$, so neither condition holds exactly. `CB_CROSS_LINEAR_NU` is used since it only relies on the backend's own non-linear $P_{cb}$ and on linear spectra. Pass the matching `*LinearPerturbations` as `linearperturbations` to get the cross spectrum.
@@ -218,49 +218,33 @@ Fast emulator for non-linear power spectra using [HMCode2020Emu](https://github.
 - Accurate non-linear P(k)
 - Limited parameter range
 
-### EE2Perturbations
+### EuclidEmulator Perturbations (EE2 and EE3)
 
-Simulation-based emulator for non-linear power spectra using [euclidemu2](https://github.com/PedroCarrilho/EuclidEmulator2/tree/pywrapper).
+Simulation-based nonlinear boosts from the EuclidEmulator family, applied to _any_ linear perturbations (CAMB, CLASS, BACCOemu, ...): [EuclidEmulator2](https://github.com/PedroCarrilho/EuclidEmulator2/tree/pywrapper) (`euclidemu2`, the default) and [EuclidEmulator3](https://github.com/garico92/euclidemulator3) (`euclidemulator3`, which will become the default once it is published on PyPI).
 
-**Location**: `cloelib/cosmology/EE2_cosmology.py`
+**Location**: `cloelib/cosmology/EE_cosmology.py`
 
-**When to use**: Fast non-linear predictions based on simulations, MCMC sampling
-
-**Features**:
-
-- Lightning-fast (emulator.)
-- Accurate DM-only non-linear boost for P_mm
-- More limited parameter range
-
-### EE3Perturbations
-
-Linear and nonlinear power spectra from [EuclidEmulator3](https://github.com/garico92/euclidemulator3), calibrated on PKDGRAV3 N-body simulations over an 8-parameter $w_0w_a$CDM + $\sum m_\nu$ space ($0 \le z \le 6$, $0.01 \le k \le 12.4\,h/\text{Mpc}$).
-
-**Location**: `cloelib/cosmology/EE3_cosmology.py`
-
-**When to use**: Fast, simulation-calibrated nonlinear predictions with no Boltzmann code, over a wide parameter range; MCMC sampling.
+**When to use**: Fast, simulation-calibrated non-linear predictions; MCMC sampling.
 
 **Features**:
 
-- `EE3LinearPerturbations`: total and cold linear spectra from the EE3 linear emulator and scale-dependent growth factors from the EE3 growth emulator ($z \le 9$; continued with the extrapolated linear spectrum above), exact top-hat $\sigma_8$
-- `EE3NonLinearPerturbations`: the EE3 cold boost $B = P_{cb}^{NL}/P_{cb}^{L}$ applied to _any_ linear perturbations (as for EE2); with `EE3LinearPerturbations` it reproduces the full EE3 prediction `emu.sim.pk_nl` to $10^{-6}$
-- Massive neutrinos through EE3's linear response, $\sqrt{P_{mm}} = (1-f_\nu)\sqrt{P_{cb}^{NL}} + f_\nu\sqrt{P_\nu^L}$ (hence `CB_CROSS_CORRELATED`)
-- `EE3HMcodePerturbations`: the HMcode-2020 emulator shipped with EE3 ($z \le 9$, $10^{-4} \le k \le 100\,h/\text{Mpc}$), cold and total HMcode boosts applied to _any_ linear perturbations; with `EE3LinearPerturbations` it reproduces `emu.hmc.pk`
-- Every EE3 call is made once per cosmology for all the requested redshifts (one network / GP pass); power-law extension outside the emulated $k$ and $z$ ranges; calibrated boost error via `boost_error`
+- `EENonLinearPerturbations(background, linearperturbations, redshifts, emulator="EE2", delta_ln_z=0.036)`: one class, the emulator chosen with `emulator`
+- `emulator="EE2"` (default): the EuclidEmulator2 boost of the total matter spectrum, $P_{mm} = B\,P_{mm}^L$, with massive neutrinos kept linear in the cold spectrum (`CB_CROSS_LINEAR_NU`)
+- `emulator="EE3"`: the EuclidEmulator3 cold boost $B = P_{cb}^{NL}/P_{cb}^{L}$ (8-parameter $w_0w_a$CDM + $\sum m_\nu$, $0 \le z \le 6$, $0.01 \le k \le 12.4\,h/\text{Mpc}$), with EE3's own linear-neutrino response for the total spectrum, $\sqrt{P_{mm}} = (1-f_\nu)\sqrt{P_{cb}^{NL}} + f_\nu\sqrt{P_\nu^L}$ (`CB_CROSS_CORRELATED`); calibrated boost error via `boost_error`. The boost is tabulated finely enough in $k$ to follow its baryon acoustic oscillations
+- Common to both: the boost is emulated in one call for all redshifts and extended with power laws outside the emulated $k$ and $z$ ranges; growth and $\sigma_8$ come from the linear perturbations
+- `delta_ln_z` (default 0.036, both emulators): the boost is emulated at redshifts uniform in $\ln(1+z)$ over the requested range, at most `delta_ln_z` apart (at least 4; 40 over $0 \le z \le 3$), with cubic interpolation in $z$; `delta_ln_z=None` or `0` emulates every requested redshift. The spacing, not a number of redshifts, sets the accuracy, whatever the redshift range. At the default, EE3 is within 1.3× at the BAO of what the $k$ interpolation alone leaves (worst $10^{-5}$ against `euclidemulator3` called directly, $2 \times 10^{-5}$ at $k > 0.5\,h/\text{Mpc}$), and EE2 within $1.4 \times 10^{-4}$ of every redshift inside its emulated $k$ range ($10^{-4}$ at any finer spacing) (above EE2's $k_{max} = 9.41\,h/\text{Mpc}$ the power-law extension is noisier than that at any sampling)
+- `cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations` still works, unchanged (EE2 at every requested redshift), with a `DeprecationWarning`
 
 **Example**:
 
 ```python
-from cloelib.cosmology.EE3_cosmology import (
-    EE3HMcodePerturbations,
-    EE3LinearPerturbations,
-    EE3NonLinearPerturbations,
-)
+from cloelib.cosmology.EE_cosmology import EENonLinearPerturbations
 
-lin = EE3LinearPerturbations(background=bg, redshifts=zs)
-nonlin = EE3NonLinearPerturbations(background=bg, linearperturbations=lin, redshifts=zs)
-hmcode = EE3HMcodePerturbations(background=bg, linearperturbations=lin, redshifts=zs)
+nonlin = EENonLinearPerturbations(background=bg, linearperturbations=lin, redshifts=zs)  # EE2
+nonlin_ee3 = EENonLinearPerturbations(bg, lin, zs, emulator="EE3")
 ```
+
+**Internal EE3 emulators.** EuclidEmulator3 also ships linear, growth and HMcode-2020 emulators, available as `EE3LinearPerturbations` and `EE3HMcodePerturbations` in the same module. They are not part of the default pipeline.
 
 ### BACCOemuPerturbations
 

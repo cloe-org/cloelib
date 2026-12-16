@@ -89,10 +89,23 @@ def _camb(mnu):
 
 def _ee2(mnu):
     pytest.importorskip("euclidemu2")
-    from cloelib.cosmology.EE2_cosmology import EE2NonLinearPerturbations
+    from cloelib.cosmology.EE_cosmology import EENonLinearPerturbations
 
     background, linear = _camb_linear(mnu)
-    return background, linear, EE2NonLinearPerturbations(background, linear, Z_PK)
+    return (
+        background,
+        linear,
+        EENonLinearPerturbations(background, linear, Z_PK, emulator="EE2"),
+    )
+
+
+def _ee3(mnu):
+    pytest.importorskip("euclidemulator3")
+    from cloelib.cosmology.EE_cosmology import EENonLinearPerturbations
+
+    background, linear = _camb_linear(mnu)
+    nonlinear = EENonLinearPerturbations(background, linear, Z_PK, emulator="EE3")
+    return background, linear, nonlinear
 
 
 def _baccoemu(mnu):
@@ -249,6 +262,11 @@ SEPARATING = [
 # Neither prescription is exact: today ~5e-3 for the CosmoPowerJAX halofit
 # sector and 1.4e-2 (halofit) to 2.1e-2 (HMcode2020) for the CLASS family.
 INEXACT = [
+    # EE3 keeps the neutrinos linear inside a fully correlated total spectrum,
+    # sqrt(P_mm) = f_cb sqrt(P_cb) + f_nu sqrt(P_nu^L): the cb x matter cross is
+    # exactly sqrt(P_cb P_mm), but the boost is not uniform, so both predictors
+    # above are ~3e-4 off at m_nu = 0.15 eV.
+    Case("EE3", _ee3, 0.15, CB_CROSS_CORRELATED, 1e-3, separates=False),
     Case(
         "CPJ-halofit",
         _cosmopower_jax("NonLinearHalofit"),

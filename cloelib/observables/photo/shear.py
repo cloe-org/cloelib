@@ -935,7 +935,7 @@ class NLAMContribution(IntrinsicAlignmentContribution):
     def compute_kernel(self, z):
         """Per-bin NLA-M kernel `C1^i(z) * n_i(z) * H(z)/c`, shape `(n_bins, len(z))`."""
         tracer = self._tracer
-        h_over_c = tracer.perturbations.background.hubble_parameter(z) / _C_KM_S
+        h_over_c = tracer.perturbations.background.hubble_parameter(z) / c_0
         # Same D(z) as `ShearTracer.get_window_IA` (NLA).
         ks: Any = getattr(tracer.perturbations, "k", None)
         d_raw = tracer.perturbations.growth_factor(z, ks)

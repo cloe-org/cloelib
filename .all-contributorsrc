@@ -833,6 +833,16 @@
       "contributions": [
         "review"
       ]
+    },
+    {
+      "login": "MarcoMarinucci",
+      "name": "Marco Marinucci",
+      "avatar_url": "https://avatars.githubusercontent.com/u/62067824?v=4",
+      "profile": "https://github.com/MarcoMarinucci",
+      "contributions": [
+        "code",
+        "ideas"
+      ]
     }
   ]
 }

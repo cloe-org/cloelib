@@ -1,7 +1,7 @@
 import numpy as np
 import jax.numpy as jnp
 
-from cloelib.auxiliary.systematics import modes_dndz_jax
+from cloelib.utils.systematics import modes_dndz_jax
 
 
 def test_modes_dndz_zero_amplitudes():

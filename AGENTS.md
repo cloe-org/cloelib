@@ -9,7 +9,7 @@ Instructions for AI coding agents working in `cloelib`. Humans: see [CONTRIBUTIN
 Where to look first (do not guess, read the code and docs):
 
 - `cloelib/cosmology/`: `Background` / `Perturbations` protocols in `cosmology.py` and one module per backend. Read the protocol before editing a backend.
-- `cloelib/observables/`, `cloelib/summary_statistics/`, `cloelib/auxiliary/`, `cloelib/profiling/`.
+- `cloelib/observables/`, `cloelib/summary_statistics/`, `cloelib/utils/`, `cloelib/profiling/`, `cloelib/auxiliary/`.
 - `tests/`: pytest suite. `docs/` + `mkdocs.yml`: documentation, see [docs/code_structure/](docs/code_structure/index.md).
 - Installation and optional extras: [docs/installation.md](docs/installation.md) and `[project.optional-dependencies]` in `pyproject.toml`.
 

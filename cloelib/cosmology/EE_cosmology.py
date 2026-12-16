@@ -90,8 +90,8 @@ EMULATORS = ("EE2", "EE3")
 #: The emulator used when none is chosen.
 DEFAULT_EMULATOR = "EE2"  # EE3 once euclidemulator3 is on PyPI
 #: Default largest spacing in ln(1 + z) between the redshifts at which the spectra
-#: and boosts are emulated (then interpolated with a cubic spline in z): 
-#; equivalent to 40 redshifts over 0 <= z <= 3. 
+#: and boosts are emulated (then interpolated with a cubic spline in z):
+#: equivalent to 40 redshifts over 0 <= z <= 3.
 DEFAULT_DELTA_LN_Z = 0.036
 #: Most redshifts euclidemu2 accepts in one call (it fails above 101).
 EE2_MAX_Z_PER_CALL = 100

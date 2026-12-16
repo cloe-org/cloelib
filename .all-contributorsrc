@@ -843,6 +843,16 @@
         "code",
         "ideas"
       ]
+    },
+    {
+      "login": "pierrexyz",
+      "name": "Pierre Zhang",
+      "avatar_url": "https://avatars.githubusercontent.com/u/27974627?v=4",
+      "profile": "https://github.com/pierrexyz",
+      "contributions": [
+        "review",
+        "mentoring"
+      ]
     }
   ]
 }

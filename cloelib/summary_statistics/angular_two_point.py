@@ -27,20 +27,24 @@ from cloelib.summary_statistics.beyond_limber import (
     nodes_range_mask,
     nonlimber_cl,
 )
-from cloelib.auxiliary.t_tildes import NonLimberGrid, default_t_tildes
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
-from cloelib.auxiliary.geometry import (
+from cloelib.utils.t_tildes import NonLimberGrid, default_t_tildes
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
+from cloelib.utils.geometry import (
     curvature,
     is_flat,
     limber_wavenumber,
     potential_response,
     transverse_distance,
 )
-from cloelib.auxiliary.math_utils import (
+from cloelib.utils.math_functions import (
     quadrature_weights,
     simpsons_weights_avg,
 )
 from cloelib.profiling import profile_function
+from cloelib.observables.photo.positions_Weyl import (
+    PositionsTracer_Weyl_GC,
+    PositionsTracer_Weyl_GGL,
+)
 
 # General imports
 import interpax
@@ -622,6 +626,37 @@ def _check_nonlimber_flat(background):
         )
 
 
+def _check_weyl_pair(tracer1, tracer2) -> None:
+    """Restrict the Weyl tracers to the pairs they are built for.
+
+    `PositionsTracer_Weyl_GC` pairs only with `PositionsTracer_Weyl_GC`, and
+    `PositionsTracer_Weyl_GGL` only with a lensing `ShearTracer` (not
+    `ShearTracer_IAOnly`). `ShearTracer_IAOnly` pairs with any other tracer:
+    the two rules above already keep it away from the Weyl tracers.
+    """
+    for a, b in ((tracer1, tracer2), (tracer2, tracer1)):
+        if isinstance(a, PositionsTracer_Weyl_GC) and not isinstance(
+            b, PositionsTracer_Weyl_GC
+        ):
+            raise ValueError(
+                "PositionsTracer_Weyl_GC can only be combined with another "
+                f"PositionsTracer_Weyl_GC, got {type(b).__name__}."
+            )
+        if isinstance(a, PositionsTracer_Weyl_GGL) and type(b) is not ShearTracer:
+            raise ValueError(
+                "PositionsTracer_Weyl_GGL can only be combined with a ShearTracer "
+                f"(not a subclass of it), got {type(b).__name__}."
+            )
+        if (
+            isinstance(a, PositionsTracer_Weyl_GGL)
+            and b.perturbations is not a.perturbations
+        ):
+            raise ValueError(
+                "The ShearTracer combined with PositionsTracer_Weyl_GGL must use the "
+                "same perturbations object."
+            )
+
+
 class _WindowCache:
     """Raw kernels and background of one beyond-Limber `get_Cl_tensor` call.
 
@@ -933,7 +968,6 @@ class AngularTwoPoint:
         (`_WindowCache`) the windows, H, chi and f are shared with the
         other Cl of the same beyond-Limber call.
         """
-        c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
         zs_calc = self.tracer1.z
         dz = self.tracer1.z[1] - self.tracer1.z[0]
         background = self.tracer1.perturbations.background
@@ -1143,7 +1177,6 @@ class AngularTwoPoint:
                 "does not support PositionsTracer(include_rsd=True) yet."
             )
 
-        c_0 = SPEED_OF_LIGHT / 1000
         zs_calc = self.tracer1.z
         dz = self.tracer1.z[1] - self.tracer1.z[0]
         H = self.tracer1.perturbations.background.hubble_parameter(
@@ -1439,6 +1472,20 @@ class AngularTwoPoint:
             key_was_reversed = True
 
         rule_fn = tracer_rules.get(key)
+
+        # ADDED FOR WEYL PROJECT: accept subclasses by scanning with isinstance,
+        # restricting the Weyl tracers to the pairs they are built for
+        if rule_fn is None:
+            _check_weyl_pair(self.tracer1, self.tracer2)
+            for (A, B), fn in tracer_rules.items():
+                if isinstance(self.tracer1, A) and isinstance(self.tracer2, B):
+                    rule_fn = fn
+                    break
+                if isinstance(self.tracer1, B) and isinstance(self.tracer2, A):
+                    rule_fn = fn
+                    key_was_reversed = True
+                    break
+
         if rule_fn is None:
             raise ValueError(
                 f"No rule defined for tracers {type(self.tracer1)}, {type(self.tracer2)}"
@@ -1496,8 +1543,17 @@ class AngularTwoPoint:
             (ShearTracer, PositionsTracer): ("POS", "SHE"),
             (ShearTracer, ShearTracer): ("SHE", "SHE"),
         }
+
+        # ADDED FOR WEYL PROJECT: accept subclasses by scanning with isinstance
+        if tracer_types not in tracer_keys:
+            for (A, B), fn in tracer_keys.items():
+                if isinstance(self.tracer1, A) and isinstance(self.tracer2, B):
+                    tracer_types = (A, B)
+                    break
+
         if tracer_types not in tracer_keys:
             raise ValueError("Unsupported tracer pair for mixing matrix.")
+
         key_type = tracer_keys[tracer_types]
         ellmax = mixing_matrix[key_type + (1, 1)].shape[
             -1

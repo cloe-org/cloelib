@@ -789,6 +789,50 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#positionstracer_weyl_gc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PositionsTracer_Weyl_GC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionstracer_weyl_ggl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PositionsTracer_Weyl_GGL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sheartracer_iaonly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ShearTracer_IAOnly
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cmblensingtracer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMBLensingTracer
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -822,17 +866,6 @@
     <span class="md-ellipsis">
       
         Redshift-mode model
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cmblensingtracer" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CMBLensingTracer
       
     </span>
   </a>
@@ -1402,6 +1435,50 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#positionstracer_weyl_gc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PositionsTracer_Weyl_GC
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#positionstracer_weyl_ggl" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PositionsTracer_Weyl_GGL
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sheartracer_iaonly" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ShearTracer_IAOnly
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cmblensingtracer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMBLensingTracer
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1435,17 +1512,6 @@
     <span class="md-ellipsis">
       
         Redshift-mode model
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#cmblensingtracer" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        CMBLensingTracer
       
     </span>
   </a>
@@ -1820,6 +1886,107 @@ raises <code>ValueError</code>.</p>
 <a id="__codelineno-3-19" name="__codelineno-3-19" href="#__codelineno-3-19"></a>
 <a id="__codelineno-3-20" name="__codelineno-3-20" href="#__codelineno-3-20"></a><span class="n">window</span> <span class="o">=</span> <span class="n">tracer</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
 </code></pre></div>
+<h3 id="positionstracer_weyl_gc">PositionsTracer_Weyl_GC<a class="headerlink" href="#positionstracer_weyl_gc" title="Permanent link">&para;</a></h3>
+<p>Weyl-specific galaxy-clustering tracer built on top of <code>PositionsTracer</code>.</p>
+<p><strong>Location</strong>: <code>cloelib/observables/photo/positions_Weyl.py</code></p>
+<p><strong>What it does</strong>:</p>
+<ul>
+<li>Inherits from <code>PositionsTracer</code> and accepts a <code>Perturbations</code> object</li>
+<li>Requires the perturbations object to provide a <code>z_ini</code> attribute and callable <code>sigma8_zini()</code> and <code>growth_since_zini()</code> methods</li>
+<li>Forces the per-bin galaxy bias model (<code>galaxy_bias_model="per_bin"</code>)</li>
+<li>Uses <code>bhat_binN</code> nuisance parameters for the galaxy bias times the matter fluctuation amplitude</li>
+<li>Normalizes the clustering window by <code>sigma8_ini</code></li>
+<li>Computes the growth factor relative to <code>z_ini</code> through <code>growth_since_zini(z)</code></li>
+<li>Modifies the RSD and magnification windows by including one power of the growth factor normalized to <code>z_ini</code></li>
+<li>Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction</li>
+</ul>
+<p><strong>Usage for Weyl galaxy clustering</strong>:</p>
+<p><code>PositionsTracer_Weyl_GC</code> is intended to be combined with another <code>PositionsTracer_Weyl_GC</code> for galaxy clustering using the <code>bhat_binN</code> parameterization. This bias parameterization is shared with <code>PositionsTracer_Weyl_GGL</code>, allowing the two tracers to be used in a joint galaxy clustering + galaxy-galaxy lensing Weyl-potential analysis.</p>
+<p><strong>Notes</strong>:</p>
+<ul>
+<li>The tracer accepts any <code>Perturbations</code> object providing the required Weyl-specific attributes and methods. In practice, <code>WeylLinearPerturbations</code> and <code>WeylNonLinearPerturbations</code> both provide these; with the former the angular power spectra use the linear power spectra at <code>z_ini</code>, with the latter the boosted ones.</li>
+<li>The <code>z_ini</code> attribute and the callable <code>sigma8_zini()</code> and <code>growth_since_zini()</code> methods are checked during initialization; an <code>AttributeError</code> is raised if any is missing.</li>
+<li>The redshift <code>z_ini</code> is taken directly from the perturbations object.</li>
+<li>The growth factor is normalized as <code>D(z, k=0.1) / D(z_ini, k=0.1)</code>, with <code>k</code> in 1/Mpc.</li>
+<li>The <code>include_rsd</code> argument controls whether redshift-space distortions are included (default <code>False</code>).</li>
+<li>This is a photometric tracer and still conforms to the <code>Tracer</code> protocol.</li>
+<li>It reuses the parent <code>PositionsTracer</code> machinery for the inherited window pieces, including the magnification efficiency and <code>get_window</code>.</li>
+<li>Note that the RSD contribution, when passing and instance of <code>PositionsTracer_Weyl_GC</code> twice to <code>AngularTwoPoint</code>, exactly matches the standard implementation (i.e. when passing a standard <code>PositionsTracer</code> instance). This is true for both the Limber and non-Limber calculation as verified in <code>test_Weyl_angular_two_point.py</code>.</li>
+<li><code>PositionsTracer_Weyl_GC</code> drops the argument <code>use_Pcb</code> from the parent class, thus enforcing the default value <code>use_Pcb = False</code>, meaning that the total matter power spectrum is always used.</li>
+</ul>
+<h3 id="positionstracer_weyl_ggl">PositionsTracer_Weyl_GGL<a class="headerlink" href="#positionstracer_weyl_ggl" title="Permanent link">&para;</a></h3>
+<p>Weyl-specific galaxy-galaxy lensing tracer built on top of <code>PositionsTracer</code>.</p>
+<p><strong>Location</strong>: <code>cloelib/observables/photo/positions_Weyl.py</code></p>
+<p><strong>What it does</strong>:</p>
+<ul>
+<li>Inherits from <code>PositionsTracer</code> and accepts a <code>Perturbations</code> object</li>
+<li>Requires the perturbations object to provide a <code>z_ini</code> attribute and a callable <code>sigma8_zini()</code> and <code>growth_since_zini()</code> methods</li>
+<li>Forces the per-bin galaxy bias model (<code>galaxy_bias_model="per_bin"</code>)</li>
+<li>Uses <code>bhat_binN</code> nuisance parameters for the galaxy bias times the matter fluctuation amplitude</li>
+<li>Uses <code>Jhat_binN</code> parameters, provided through the separate <code>Jhat_params</code> dictionary, for the per-bin Weyl potential amplitude</li>
+<li>Modifies the clustering window with <code>Jhat</code>, <code>bhat</code>, <code>Omega_m(z)^{-1}</code>, and <code>sigma8_ini^{-2}</code></li>
+<li>Computes the growth factor relative to <code>z_ini</code> through <code>growth_since_zini(z)</code></li>
+<li>Modifies the RSD and magnification windows by including the square of the growth factor normalized to <code>z_ini</code></li>
+<li>Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction, although RSD is negligible for galaxy-galaxy lensing (see notes below).</li>
+</ul>
+<p><strong>Usage for Weyl galaxy-galaxy lensing</strong>:</p>
+<p><code>PositionsTracer_Weyl_GGL</code> is intended to be combined with a <code>ShearTracer</code> (constructed with <code>ia_model=None</code>) for a galaxy-galaxy lensing analysis sensitive to the Weyl potential parameters <code>Jhat_binN</code> as well as to <code>bhat_binN</code>.</p>
+<p>The intrinsic-alignment contribution can then be calculated separately using the standard <code>PositionsTracer</code> together with <code>ShearTracer_IAOnly</code>, both initialised with a standard perturbations object rather than a Weyl one. This allows the Weyl-modified lensing contribution and the standard intrinsic-alignment contribution to be treated independently.</p>
+<p><strong>Notes</strong>:</p>
+<ul>
+<li>The tracer accepts any <code>Perturbations</code> object providing the required Weyl-specific attributes and methods. In practice, <code>WeylLinearPerturbations</code> and <code>WeylNonLinearPerturbations</code> both provide these; with the former the angular power spectra use the linear power spectra at <code>z_ini</code>, with the latter the boosted ones.</li>
+<li>The <code>z_ini</code> attribute and the callable <code>sigma8_zini()</code> and <code>growth_since_zini()</code> methods are checked during initialization; an <code>AttributeError</code> is raised if any is missing.</li>
+<li>The redshift <code>z_ini</code> is taken directly from the perturbations object.</li>
+<li>The growth factor is normalized as <code>D(z, k=0.1) / D(z_ini, k=0.1)</code>, with <code>k</code> in 1/Mpc.</li>
+<li>The <code>include_rsd</code> argument controls whether redshift-space distortions are included (default <code>False</code>).</li>
+<li>This is a photometric tracer and still conforms to the <code>Tracer</code> protocol.</li>
+<li>It inherits the remaining tracer behavior from <code>PositionsTracer</code>.</li>
+<li>The <code>ShearTracer</code> combined with <code>PositionsTracer_Weyl_GGL</code> must be built on the same Weyl perturbations object as the GGL tracer, to ensure that results do not depend on the order in which they are passed to <code>AngularTwoPoint</code> (which takes the power spectra from the first tracer only); <code>AngularTwoPoint</code> raises a <code>ValueError</code> otherwise.</li>
+<li>Note that the beyond-Limber RSD contribution, when passing an instance of <code>PositionsTracer_Weyl_GGL</code> and <code>ShearTracer</code> to <code>AngularTwoPoint</code>, does not exactly match the standard implementation (i.e. when passing a standard <code>PositionsTracer</code> instance). This is due to a mismatch between between taking the growth factor once at the galaxy distance and distance to the lensing kernel, vs. twice at galaxy redshift (they only agree exactly in the Limber case). Given that the RSD contribution is negligible for galaxy-galaxy lensing, this mismatch does not cause any problems in practice.</li>
+<li><code>PositionsTracer_Weyl_GGL</code> drops the argument <code>use_Pcb</code> from the parent class, thus enforcing the default value <code>use_Pcb = False</code>, meaning that the total matter power spectrum is always used.</li>
+</ul>
+<h3 id="sheartracer_iaonly">ShearTracer_IAOnly<a class="headerlink" href="#sheartracer_iaonly" title="Permanent link">&para;</a></h3>
+<p>Shear tracer that computes only the intrinsic-alignment contribution, without the gravitational lensing contribution.</p>
+<p><strong>Location</strong>: <code>cloelib/observables/photo/positions_Weyl.py</code></p>
+<p><strong>What it does</strong>:</p>
+<ul>
+<li>Inherits from the standard <code>ShearTracer</code> class</li>
+<li>Uses the same initialization arguments and intrinsic-alignment models as <code>ShearTracer</code></li>
+<li>Uses the NLA intrinsic-alignment model by default (<code>ia_model="NLA"</code>)</li>
+<li>Supports other intrinsic-alignment models available in <code>ShearTracer</code>, including TATT</li>
+<li>Overrides <code>get_contributions()</code> to return only the intrinsic-alignment contribution</li>
+<li>Excludes the gravitational lensing contribution from the tracer's contributions</li>
+<li>Raises a <code>ValueError</code> if no intrinsic-alignment model is provided (<code>ia_model=None</code>)</li>
+</ul>
+<p><strong>Usage for Weyl galaxy-galaxy lensing</strong>:</p>
+<p>The Weyl galaxy-galaxy lensing contribution is computed using <code>PositionsTracer_Weyl_GGL</code> combined with a standard <code>ShearTracer</code> without intrinsic alignments (<code>ia_model=None</code>).</p>
+<p>The intrinsic-alignment contribution is computed separately using the standard <code>PositionsTracer</code> combined with <code>ShearTracer_IAOnly</code>, both initialised with a standard perturbations object (e.g. <code>CLASSNonLinearPerturbations</code>), not with <code>WeylLinearPerturbations</code> or <code>WeylNonLinearPerturbations</code>, so that the IA term uses the power spectrum at the actual redshift rather than the one at <code>z_ini</code>.</p>
+<p>This separation allows the gravitational lensing contribution to follow the Weyl prescription, while the intrinsic-alignment contribution is calculated using the standard prescription.</p>
+<p><strong>Notes</strong>:</p>
+<ul>
+<li>Unlike <code>ShearTracer</code>, <code>ShearTracer_IAOnly</code> requires an intrinsic-alignment model.</li>
+<li>All intrinsic-alignment calculations are inherited from <code>ShearTracer</code>; only the selection of contributions is changed.</li>
+<li>For the TATT model, the same <code>tatt_loop_computer</code> requirements as in <code>ShearTracer</code> apply.</li>
+<li>The class remains compatible with the <code>Tracer</code> protocol.</li>
+</ul>
+<h3 id="cmblensingtracer">CMBLensingTracer<a class="headerlink" href="#cmblensingtracer" title="Permanent link">&para;</a></h3>
+<p>For CMB weak gravitational lensing (convergence) measurements.</p>
+<p><strong>Location</strong>: <code>cloelib/observables/cmb.py</code></p>
+<p><strong>What it does</strong>:</p>
+<ul>
+<li>Computes lensing window function W^κ(z)</li>
+</ul>
+<p><strong>Example</strong>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.cmb</span><span class="w"> </span><span class="kn">import</span> <span class="n">CMBLensingTracer</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">1e-3</span><span class="p">,</span><span class="n">pert</span><span class="o">.</span><span class="n">background</span><span class="o">.</span><span class="n">z_star</span><span class="p">,</span><span class="mf">0.01</span><span class="p">)</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">tracer</span> <span class="o">=</span> <span class="n">CMBLensingTracer</span><span class="p">(</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">pert</span><span class="p">,</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">)</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">window</span> <span class="o">=</span> <span class="n">tracer</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+</code></pre></div>
 <h2 id="redshift-distribution-systematics">Redshift Distribution Systematics<a class="headerlink" href="#redshift-distribution-systematics" title="Permanent link">&para;</a></h2>
 <p>Both <code>ShearTracer</code> and <code>PositionsTracer</code> support two models for
 redshift-distribution systematics, selected through the keyword-only
@@ -1862,56 +2029,38 @@ and each tomographic bin is subsequently renormalized.</p>
 <p>The modes are fixed inputs, while their amplitudes are nuisance parameters
 that can be varied during parameter inference.</p>
 <p><strong>Example</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># Two redshift modes for two tomographic bins</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1"># Each mode has shape (n_bins, n_z)</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">mode_1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">dndz_bins</span><span class="p">)</span>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">mode_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">dndz_bins</span><span class="p">)</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>
-<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">mode_1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># First mode in the first bin</span>
-<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">mode_2</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># Second mode in the second bin</span>
-<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>
-<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">dndz_modes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">mode_1</span><span class="p">,</span> <span class="n">mode_2</span><span class="p">])</span>
-<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
-<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">nuisance</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="s2">"multiplicative_bias_1"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="s2">"multiplicative_bias_2"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>    <span class="s2">"dndz_mode_shear_1"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a>    <span class="s2">"dndz_mode_shear_2"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a>    <span class="s2">"AIA"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
-<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a>    <span class="s2">"CIA"</span><span class="p">:</span> <span class="mf">0.0164</span><span class="p">,</span>
-<a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a>    <span class="s2">"EtaIA"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.41</span><span class="p">,</span>
-<a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="p">}</span>
-<a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a>
-<a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="n">tracer</span> <span class="o">=</span> <span class="n">ShearTracer</span><span class="p">(</span>
-<a id="__codelineno-4-22" name="__codelineno-4-22" href="#__codelineno-4-22"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">pert</span><span class="p">,</span>
-<a id="__codelineno-4-23" name="__codelineno-4-23" href="#__codelineno-4-23"></a>    <span class="n">dndz</span><span class="o">=</span><span class="n">dndz_bins</span><span class="p">,</span>
-<a id="__codelineno-4-24" name="__codelineno-4-24" href="#__codelineno-4-24"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
-<a id="__codelineno-4-25" name="__codelineno-4-25" href="#__codelineno-4-25"></a>    <span class="n">nuisance_params</span><span class="o">=</span><span class="n">nuisance</span><span class="p">,</span>
-<a id="__codelineno-4-26" name="__codelineno-4-26" href="#__codelineno-4-26"></a>    <span class="n">dndz_redshift_model</span><span class="o">=</span><span class="s2">"modes"</span><span class="p">,</span>
-<a id="__codelineno-4-27" name="__codelineno-4-27" href="#__codelineno-4-27"></a>    <span class="n">dndz_modes</span><span class="o">=</span><span class="n">dndz_modes</span><span class="p">,</span>
-<a id="__codelineno-4-28" name="__codelineno-4-28" href="#__codelineno-4-28"></a><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="c1"># Two redshift modes for two tomographic bins</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="c1"># Each mode has shape (n_bins, n_z)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">mode_1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">dndz_bins</span><span class="p">)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">mode_2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">dndz_bins</span><span class="p">)</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">mode_1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># First mode in the first bin</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">mode_2</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="o">...</span>  <span class="c1"># Second mode in the second bin</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="n">dndz_modes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">mode_1</span><span class="p">,</span> <span class="n">mode_2</span><span class="p">])</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="n">nuisance</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a>    <span class="s2">"multiplicative_bias_1"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a>    <span class="s2">"multiplicative_bias_2"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a>    <span class="s2">"dndz_mode_shear_1"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a>    <span class="s2">"dndz_mode_shear_2"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a>    <span class="s2">"AIA"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a>    <span class="s2">"CIA"</span><span class="p">:</span> <span class="mf">0.0164</span><span class="p">,</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a>    <span class="s2">"EtaIA"</span><span class="p">:</span> <span class="o">-</span><span class="mf">0.41</span><span class="p">,</span>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="p">}</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="n">tracer</span> <span class="o">=</span> <span class="n">ShearTracer</span><span class="p">(</span>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">pert</span><span class="p">,</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a>    <span class="n">dndz</span><span class="o">=</span><span class="n">dndz_bins</span><span class="p">,</span>
+<a id="__codelineno-5-24" name="__codelineno-5-24" href="#__codelineno-5-24"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
+<a id="__codelineno-5-25" name="__codelineno-5-25" href="#__codelineno-5-25"></a>    <span class="n">nuisance_params</span><span class="o">=</span><span class="n">nuisance</span><span class="p">,</span>
+<a id="__codelineno-5-26" name="__codelineno-5-26" href="#__codelineno-5-26"></a>    <span class="n">dndz_redshift_model</span><span class="o">=</span><span class="s2">"modes"</span><span class="p">,</span>
+<a id="__codelineno-5-27" name="__codelineno-5-27" href="#__codelineno-5-27"></a>    <span class="n">dndz_modes</span><span class="o">=</span><span class="n">dndz_modes</span><span class="p">,</span>
+<a id="__codelineno-5-28" name="__codelineno-5-28" href="#__codelineno-5-28"></a><span class="p">)</span>
 </code></pre></div>
 <p>When all mode amplitudes are zero, the fiducial redshift distributions
 are recovered, provided they are normalized. The default
 <code>shift_stretch</code> model does not require <code>dndz_modes</code>.</p>
-<h3 id="cmblensingtracer">CMBLensingTracer<a class="headerlink" href="#cmblensingtracer" title="Permanent link">&para;</a></h3>
-<p>For CMB weak gravitational lensing (convergence) measurements.</p>
-<p><strong>Location</strong>: <code>cloelib/observables/cmb.py</code></p>
-<p><strong>What it does</strong>:</p>
-<ul>
-<li>Computes lensing window function W^κ(z)</li>
-</ul>
-<p><strong>Example</strong>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">cloelib.observables.cmb</span><span class="w"> </span><span class="kn">import</span> <span class="n">CMBLensingTracer</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">z</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mf">1e-3</span><span class="p">,</span><span class="n">pert</span><span class="o">.</span><span class="n">background</span><span class="o">.</span><span class="n">z_star</span><span class="p">,</span><span class="mf">0.01</span><span class="p">)</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">tracer</span> <span class="o">=</span> <span class="n">CMBLensingTracer</span><span class="p">(</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">perturbations</span><span class="o">=</span><span class="n">pert</span><span class="p">,</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">z</span><span class="o">=</span><span class="n">z</span><span class="p">,</span>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="p">)</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="n">window</span> <span class="o">=</span> <span class="n">tracer</span><span class="o">.</span><span class="n">get_window</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
-</code></pre></div>
 <h2 id="adding-your-own-tracer">Adding Your Own Tracer<a class="headerlink" href="#adding-your-own-tracer" title="Permanent link">&para;</a></h2>
 <p>To add a new type of photometric observable, follow these steps.</p>
 <h3 id="step-1-create-your-tracer-class">Step 1: Create Your Tracer Class<a class="headerlink" href="#step-1-create-your-tracer-class" title="Permanent link">&para;</a></h3>

@@ -52,9 +52,9 @@ def spectro_power():
     return _AnalyticSpectroPower(CAMBBackground(**BACKGROUND_KWARGS), redshift=1.0)
 
 
-def _multipoles(spectro_power, fcorr):
+def _multipoles(spectro_power, **extra):
     # Noise switched off, so that only the signal is rescaled by fcorr
-    parameters = {**NUISANCE_PARAMETERS, "NP0": 0.0, "fcorr": fcorr}
+    parameters = {**NUISANCE_PARAMETERS, "NP0": 0.0, **extra}
     return LegendreMultipoles(
         spectro_power=spectro_power,
         background_fiducial=spectro_power.background,
@@ -74,3 +74,36 @@ def test_fcorr_rescales_signal(spectro_power, method, kwargs):
     rescaled = getattr(_multipoles(spectro_power, fcorr=0.8), method)(k, **kwargs)
     for ell in ["ell0", "ell2", "ell4"]:
         np.testing.assert_allclose(rescaled[ell], 0.8**2 * reference[ell], rtol=1e-10)
+
+
+# Redshift-error damping parameters
+DAMPING_PARAMETERS = dict(sigmaz=0.001, fcorr=0.8)
+
+
+def test_damping_default_is_gaussian(spectro_power):
+    """Test that without fnoise the damping is exp[-(k mu sigma_r)^2]."""
+    obs = _multipoles(spectro_power, **DAMPING_PARAMETERS)
+    k, mu = np.array([0.1, 0.3]), np.array([0.2, 0.9])
+    sigma_r = 299792.458 * 0.001 / spectro_power.background.hubble_parameter(1.0)
+    np.testing.assert_allclose(
+        obs._damping_function(k, mu), np.exp(-((k * mu * sigma_r) ** 2))
+    )
+
+
+def test_damping_noise_interlopers(spectro_power):
+    """Test that with fnoise the damping includes the noise-interloper tails, and
+    that fnoise = 0 gives the default Gaussian damping."""
+    obs = _multipoles(spectro_power, **DAMPING_PARAMETERS, sigmaz_noise=0.1, fnoise=0.4)
+    k, mu = np.array([0.1, 0.3]), np.array([0.01, 0.9])
+    hubble_dist = 299792.458 / spectro_power.background.hubble_parameter(1.0)
+    gauss = np.exp(-0.5 * (k * mu * hubble_dist * 0.001) ** 2)
+    gauss_noise = np.exp(-0.5 * (k * mu * hubble_dist * 0.1) ** 2)
+    expected = (gauss + (1.0 - 0.8) / 0.8 * 0.4 * gauss_noise) ** 2
+    np.testing.assert_allclose(obs._damping_function(k, mu), expected)
+    obs0 = _multipoles(
+        spectro_power, **DAMPING_PARAMETERS, sigmaz_noise=0.1, fnoise=0.0
+    )
+    reference = _multipoles(spectro_power, **DAMPING_PARAMETERS)
+    np.testing.assert_allclose(
+        obs0._damping_function(k, mu), reference._damping_function(k, mu)
+    )

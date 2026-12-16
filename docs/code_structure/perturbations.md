@@ -360,6 +360,48 @@ P_mg = mg_pert.matter_power_spectrum(zs, k)
 
 Stay within these training ranges when sampling. Outside them, the implementation clips emulator inputs and applies its configured high-redshift policy, which is convenient for robustness but should not be treated as a new calibration region.
 
+### WeylLinearPerturbations / WeylNonLinearPerturbations
+
+Wrappers for Weyl-potential measurements that take existing linear and nonlinear perturbations objects and replace the matter power spectra with those evaluated at an initial redshift `z_ini`: linear for `WeylLinearPerturbations`, multiplied by the late-time nonlinear boost for `WeylNonLinearPerturbations`.
+
+**Location**: `cloelib/cosmology/Weyl_cosmology.py`
+
+**When to use**: You want a matter power spectrum at a chosen initial redshift (applying a late-time non-linear boost to it); one of the two is required when using the tracer classes in `cloelib/observables/photo/positions_Weyl.py`. Both provide the attributes these tracers need (`z_ini`, `sigma8_zini`, `growth_since_zini`); with `WeylLinearPerturbations` the angular power spectra use the linear spectra at `z_ini`, with `WeylNonLinearPerturbations` the boosted ones.
+
+**Features**:
+
+- `WeylLinearPerturbations` wraps a linear perturbations object; `WeylNonLinearPerturbations` wraps a nonlinear perturbations object together with a `WeylLinearPerturbations`, which it exposes as its `linearperturbations`
+- The linear spectra read from `WeylNonLinearPerturbations.linearperturbations` (e.g. by the linear Limber and beyond-Limber angular power spectra) are therefore also those at `z_ini`
+- `WeylLinearPerturbations` stores the wrapped linear object as `base_perturbations` rather than `linearperturbations`, so that it is itself recognised as the linear backend
+- `WeylNonLinearPerturbations` requires a `WeylLinearPerturbations` instance and both wrapped objects to share the same `Background` instance
+- `z_ini` is set when constructing `WeylLinearPerturbations` and taken over by `WeylNonLinearPerturbations` (an optional `z_ini` passed to the latter must agree with it)
+- Checks that `z_ini` does not exceed the maximum redshift available in each wrapped perturbations object
+- `WeylLinearPerturbations` returns `matter_power_spectrum` and `matter_power_spectrum_cb` as the linear power spectra at `z_ini`, at every requested redshift (no boost applied)
+- `WeylNonLinearPerturbations` returns boosted `matter_power_spectrum` and `matter_power_spectrum_cb` values using the ratio `P_nl(z, k) / P_lin(z, k)`, multiplied by the corresponding linear power spectrum at `z_ini`
+- Delegates `growth_factor` and `growth_rate` to the wrapped perturbations object (linear for `WeylLinearPerturbations`, nonlinear for `WeylNonLinearPerturbations`)
+- Exposes `sigma8_0()` from the wrapped perturbations object
+- Provides `sigma8_zini()`, calculated from `sigma8_0()` and the linear growth factor evaluated at `z_ini`
+- Provides `growth_since_zini(z)`, the linear growth `D(z) / D(z_ini)` since `z_ini`
+- `WeylLinearPerturbations` declares `cb_cross_prescription = CB_CROSS_CORRELATED` (exact for linear spectra); `WeylNonLinearPerturbations` inherits `cb_cross_prescription` from the nonlinear perturbations object
+
+**Example**:
+
+```python
+from cloelib.cosmology.Weyl_cosmology import (
+    WeylLinearPerturbations,
+    WeylNonLinearPerturbations,
+)
+
+weyl_linear = WeylLinearPerturbations(
+    linearperturbations=linear_pert, redshifts=zs, z_ini=z_ini
+)
+weyl_perturbations = WeylNonLinearPerturbations(
+    nonlinearperturbations=nonlinear_pert,
+    linearperturbations=weyl_linear,
+    redshifts=zs,
+)
+```
+
 ### TabulatedBoost / TabulatedBoostedPerturbations
 
 Lightweight wrapper for applying a tabulated beyond-LCDM nonlinear boost to an existing nonlinear matter power spectrum.

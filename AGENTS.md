@@ -40,7 +40,7 @@ Formatting and imports are enforced by `ruff` and `prettier`; do not restate or 
 - **JAX compatibility**: no side effects and no in-place mutation of arrays in code that may be traced (`jit`, `vmap`, `grad`). Use `.at[...]` updates and functional style. Avoid Python control flow on traced values.
 - **Units and defaults**: never change units or defaults silently. Units are explicit (`km/s/Mpc`, `1/Mpc`, `Mpc`).
 - **Readable over clever**: prefer a few extra clear lines to compact or niche constructs. Maintainers must be able to follow every line.
-- **Minimal diffs**: change only what the task requires. Do not rewrite, rename, reformat or reorganise code you were not asked to touch, and do not remove optional backend support unless asked.
+- **Minimal diffs**: change only what the task requires. Do not rewrite, rename, reformat or reorganise code you were not asked to touch, and do not remove optional backend support unless asked. If the task does require modifying code outside the component it is about (auxiliary helpers, protocols, interpolation routines, etc.), explain to the human why before making the change, so they can decide whether it belongs in this PR. If you notice a problem outside the task's scope, tell the human and suggest opening a separate issue rather than fixing it in the same PR.
 - **Docstrings**: NumPy style, short, describing parameters, returns and units. Do not write long docstrings that hide the useful information.
 - **Public API**: if you change it, update the docstrings and the pages under `docs/` (`docs/api.md` is the API reference).
 - Do not add stray files (`NOTES.md`, `PLAN.md`, `SUMMARY.md`, scratch scripts), data files, binaries or commented-out code to the repository.

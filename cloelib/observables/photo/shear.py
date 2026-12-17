@@ -164,6 +164,13 @@ class NLABinContribution(IntrinsicAlignmentContribution):
       C_IA: IA normalisation, as for `NLAContribution`.
     """
 
+    nonlimber_spec = NonLimberSpec(
+        power=-1,
+        derivative=0,
+        ell_prefactor=ell_prefactor_spin2,
+        divide_by_chi2=True,
+    )
+
     def __init__(
         self, tracer: "ShearTracer", A_IA: jnp.ndarray, C_IA: float = 0.0134
     ) -> None:

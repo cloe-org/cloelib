@@ -9,8 +9,15 @@ import numpy as np
 import pytest
 
 from cloelib.observables.photo import PositionsTracer, ShearTracer
-from cloelib.observables.photo.contributions import IntrinsicAlignmentContribution
-from cloelib.observables.photo.shear import NLABinContribution, _nla_bin_amplitudes
+from cloelib.observables.photo.contributions import (
+    IntrinsicAlignmentContribution,
+    nonlimber_spec_of,
+)
+from cloelib.observables.photo.shear import (
+    NLABinContribution,
+    NLAContribution,
+    _nla_bin_amplitudes,
+)
 from cloelib.observables.photo.spectrum_engine import (
     SpectraBank,
     get_pk_terms,
@@ -299,6 +306,14 @@ def test_nla_bin_pos_she_nonlinear_bias_matches_linear_bias(cosmo_setup):
             np.asarray(cl_linear[("POS", "SHE", i, j)].array),
             rtol=5e-3,
         )
+
+
+def test_nla_bin_has_nla_nonlimber_spec():
+    """NLA-bin defines its own `nonlimber_spec`, so `ell_nonlimber_max` works
+    with it. Beyond Limber it is the same kind of kernel as NLA (only the
+    per-bin amplitude differs), so the two specs have the same values."""
+    assert NLABinContribution.nonlimber_spec == NLAContribution.nonlimber_spec
+    assert nonlimber_spec_of(NLABinContribution) is NLABinContribution.nonlimber_spec
 
 
 def test_nla_bin_get_ia_effective_spectra_raises(cosmo_setup):

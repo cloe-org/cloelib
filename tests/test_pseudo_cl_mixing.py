@@ -15,6 +15,9 @@ What `get_pseudo_Cl` should do (euclidlib internal format):
           BB_out = M_BB @ EE + M_EE @ BB
           EB_out = M_EB @ EB
           BE_out = M_EB @ BE
+    - CMBL-POS: pseudo_Cl = M @ Cl
+    - CMBL-SHE: the same matrix M multiplies the E and the B part separately.
+    - CMBL-CMBL: pseudo_Cl = M @ Cl
 
 In every test the Cls are given at 3 multipoles (ell = 0, 1, 2) and the
 mixing matrices turn them into 2 output values, so each matrix has
@@ -26,6 +29,7 @@ import pytest
 from cosmolib.data import AngularPowerSpectrum
 
 from cloelib.observables.photo import PositionsTracer, ShearTracer
+from cloelib.observables.cmb import CMBLensingTracer
 from cloelib.summary_statistics.angular_two_point import AngularTwoPoint
 
 # A simple 2x3 mixing matrix: each output is the sum of two neighbouring ells.
@@ -47,7 +51,7 @@ SUM_NEIGHBOURS = np.array(
 def make_tracer(tracer_class, n_bins=1):
     """Create an empty tracer of the given type.
 
-    `get_pseudo_Cl` only needs to know the tracer type (positions or shear)
+    `get_pseudo_Cl` only needs to know the tracer type (positions, shear or cmb lensing)
     and the number of redshift bins, so nothing else is set.
     """
     tracer = object.__new__(tracer_class)
@@ -217,6 +221,63 @@ def test_she_she_BE():
     np.testing.assert_allclose(BE_out, [2000.0, 3000.0])
 
 
+def test_cmbl_cmbl():
+    key = ("CMBL", "CMBL", 1, 1)
+    cl = [1.0, 2.0, 3.0]
+
+    result = compute_pseudo_cl(
+        make_tracer(CMBLensingTracer),
+        make_tracer(CMBLensingTracer),
+        fake_cls={key: cl},
+        mixing_matrices={key: SUM_NEIGHBOURS},
+    )
+
+    # [1 + 2, 2 + 3]
+    np.testing.assert_allclose(result[key].array, [3.0, 5.0])
+
+
+@pytest.mark.parametrize(
+    "tracer1, tracer2",
+    [(CMBLensingTracer, PositionsTracer), (PositionsTracer, CMBLensingTracer)],
+    ids=["CMBL-POS", "POS-CMBL"],
+)
+def test_cmbl_pos(tracer1, tracer2):
+    key = ("CMBL", "POS", 1, 1)
+    cl = [1.0, 2.0, 3.0]
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1),
+        make_tracer(tracer2),
+        fake_cls={key: cl},
+        mixing_matrices={key: SUM_NEIGHBOURS},
+    )
+
+    # [1 + 2, 2 + 3]
+    np.testing.assert_allclose(result[key].array, [3.0, 5.0])
+
+
+@pytest.mark.parametrize(
+    "tracer1, tracer2",
+    [(CMBLensingTracer, ShearTracer), (ShearTracer, CMBLensingTracer)],
+    ids=["CMBL-SHE", "SHE-CMBL"],
+)
+def test_cmbl_she(tracer1, tracer2):
+    key = ("CMBL", "SHE", 1, 1)
+    E = [1.0, 2.0, 3.0]
+    B = [10.0, 20.0, 30.0]
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1),
+        make_tracer(tracer2),
+        fake_cls={key: [E, B]},
+        mixing_matrices={key: SUM_NEIGHBOURS},
+    )
+
+    E_out, B_out = result[key].array
+    np.testing.assert_allclose(E_out, [3.0, 5.0])  # [1 + 2, 2 + 3]
+    np.testing.assert_allclose(B_out, [30.0, 50.0])  # [10 + 20, 20 + 30]
+
+
 def test_each_bin_pair_uses_its_own_mixing_matrix():
     # Two redshift bins give three pairs: (1, 1), (1, 2) and (2, 2).
     # All pairs get the same Cl, but a different mixing matrix
@@ -243,6 +304,59 @@ def test_each_bin_pair_uses_its_own_mixing_matrix():
     np.testing.assert_allclose(result[("POS", "POS", 1, 1)].array, [3.0, 5.0])
     np.testing.assert_allclose(result[("POS", "POS", 1, 2)].array, [6.0, 10.0])
     np.testing.assert_allclose(result[("POS", "POS", 2, 2)].array, [9.0, 15.0])
+
+
+@pytest.mark.parametrize(
+    "tracer1, n_bins1, tracer2, n_bins2",
+    [
+        (CMBLensingTracer, 1, PositionsTracer, 2),
+        (PositionsTracer, 2, CMBLensingTracer, 1),
+    ],
+    ids=["CMBL-POS", "POS-CMBL"],
+)
+def test_cmbl_pos_several_bins(tracer1, n_bins1, tracer2, n_bins2):
+    cl = [1.0, 2.0, 3.0]
+    fake_cls = {("CMBL", "POS", 1, i): cl for i in (1, 2)}
+    mixing_matrices = {("CMBL", "POS", 1, i): i * SUM_NEIGHBOURS for i in (1, 2)}
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1, n_bins1),
+        make_tracer(tracer2, n_bins2),
+        fake_cls,
+        mixing_matrices,
+    )
+
+    assert set(result) == set(fake_cls)
+    for i in (1, 2):
+        np.testing.assert_allclose(
+            result[("CMBL", "POS", 1, i)].array, [i * 3.0, i * 5.0]
+        )
+
+
+@pytest.mark.parametrize(
+    "tracer1, n_bins1, tracer2, n_bins2",
+    [(CMBLensingTracer, 1, ShearTracer, 2), (ShearTracer, 2, CMBLensingTracer, 1)],
+    ids=["CMBL-SHE", "SHE-CMBL"],
+)
+def test_cmbl_she_several_bins(tracer1, n_bins1, tracer2, n_bins2):
+    E = [1.0, 2.0, 3.0]
+    B = [10.0, 20.0, 30.0]
+
+    fake_cls = {("CMBL", "SHE", 1, i): [E, B] for i in (1, 2)}
+    mixing_matrices = {("CMBL", "SHE", 1, i): i * SUM_NEIGHBOURS for i in (1, 2)}
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1, n_bins1),
+        make_tracer(tracer2, n_bins2),
+        fake_cls,
+        mixing_matrices,
+    )
+
+    assert set(result) == set(fake_cls)
+    for i in (1, 2):
+        E_out, B_out = result[("CMBL", "SHE", 1, i)].array
+        np.testing.assert_allclose(E_out, [i * 3.0, i * 5.0])
+        np.testing.assert_allclose(B_out, [i * 30.0, i * 50.0])
 
 
 def test_output_keeps_the_mixing_matrix_ells():

@@ -196,7 +196,7 @@ class PBJTATTLoopComputer:
     resolves the actual linear source itself: `perturbations.
     linearperturbations` if that attribute exists (every nonlinear backend
     that's built *from* a separate linear one sets it -
-    `HMemuNonLinearPerturbations`, `EE2NonLinearPerturbations`,
+    `HMemuNonLinearPerturbations`, `EENonLinearPerturbations`,
     `BACCOemuNonLinearPerturbations`, `EmantisFofrNonLinearPerturbations`,
     `JAXNonLinearPerturbations`; `CAMBNonLinearPerturbations` sets the
     given one, or the linear spectra of its own CAMB run when given None),

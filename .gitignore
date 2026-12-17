@@ -84,7 +84,7 @@ jax_cache/
 *.xml
 
 # T-tilde datasets (large, downloaded on first use)
-cloelib/auxiliary/t-tildes-data/
+cloelib/utils/t-tildes-data/
 
 # Other data
 cloelib/cosmology/emulator-data-jax

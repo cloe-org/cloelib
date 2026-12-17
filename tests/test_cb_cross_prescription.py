@@ -79,6 +79,10 @@ EXPECTED = {
         "_CosmoPowerLinear": "CB_CROSS_CORRELATED",
         "_CosmoPowerNonLinear": "CB_CROSS_CORRELATED",
     },
+    "Weyl_cosmology.py": {
+        "WeylLinearPerturbations": "CB_CROSS_CORRELATED",
+        "WeylNonLinearPerturbations": PROPERTY,
+    },
 }
 
 

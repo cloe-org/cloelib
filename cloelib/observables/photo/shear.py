@@ -10,8 +10,9 @@ intrinsic-alignment options - lives in this one module:
 - `ShearTracer` itself. By default (`ia_model=None`) it has no
   intrinsic-alignment contribution at all - only `LensingContribution`.
   Pass `ia_model="NLA"` explicitly for `NLAContribution` (the nonlinear
-  alignment model), `ia_model="TATT"` for `TATTContribution`, or
-  `ia_model="TATT-M"` for `TATTMContribution`.
+  alignment model), `ia_model="TATT"` for `TATTContribution`,
+  `ia_model="TATT-M"` for `TATTMContribution`, or `ia_model="NLA-M"` for
+  `NLAMContribution`.
 - `LensingContribution`, `NLAContribution`: two of the `Contribution`s a
   `ShearTracer` can be built from.
 - `TATTContribution` (Eqs. 9-16 of Navarro-Gironés et al. 2026,
@@ -41,6 +42,9 @@ intrinsic-alignment options - lives in this one module:
   red-galaxy fraction instead of `TATTContribution`'s single global
   A1/A2/bTA. Its per-bin amplitudes reach the Limber engine through
   `get_pk_terms` (`spectrum_engine.PkTerm`).
+- `NLAMContribution` (`ia_model="NLA-M"`): the `A2 = bTA = 0` limit of
+  TATT-M. Its per-bin amplitude lives in `compute_kernel`, as for NLA, so
+  it needs no one-loop kernels.
 
 Pass `loop_computer=PBJTATTLoopComputer(perturbations)` directly to
 `ShearTracer(..., ia_model="TATT"` (or `"TATT-M"`) `, tatt_loop_computer=
@@ -54,15 +58,15 @@ import weakref
 from typing import Any, Callable, Dict, Optional, Protocol
 
 # cloelib imports
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
-from cloelib.auxiliary.geometry import cos_K, transverse_distance
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
+from cloelib.utils.geometry import cos_K, transverse_distance
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.auxiliary.math_utils import (
+from cloelib.utils.math_functions import (
     cached_stacked_simpson,
-    check_nonzero_redshifts,
     simps,
 )
-from cloelib.auxiliary.systematics import shift_dndz_jax, stretch_dndz_jax
+from cloelib.utils.redshift import check_nonzero_redshifts
+from cloelib.utils.systematics import apply_dndz_systematics
 from cloelib.observables.photo.contributions import (
     IntrinsicAlignmentContribution,
     Contribution,
@@ -86,14 +90,6 @@ import jax.numpy as jnp
 import interpax
 import numpy as _numpy
 from scipy import interpolate as _scipy_interpolate
-
-
-# UNITS
-c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
-
-
-# Same convention: SPEED_OF_LIGHT is in m/s.
-_C_KM_S = SPEED_OF_LIGHT / 1000
 
 
 class LensingContribution:
@@ -414,6 +410,9 @@ class TATTContribution(IntrinsicAlignmentContribution):
     implementation already uses one constant this way with the same
     default value, 0.0134 - see Brown et al. 2002).
 
+    Pairing with a different IA model (e.g. NLA, NLA-M, TATT-M) raises
+    `ValueError`.
+
     Args:
       tracer: the owning `ShearTracer`.
       A1: tidal-alignment amplitude (Table 2 of the reference paper).
@@ -483,8 +482,8 @@ class TATTContribution(IntrinsicAlignmentContribution):
         paper's equations exactly, unencumbered by this pipeline-specific
         normalisation detail.
         """
-        h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / _C_KM_S
-        return self._tracer.dndz_shifted * h_over_c[None, :]
+        h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
+        return self._tracer.dndz_with_systematics * h_over_c[None, :]
 
     def _C1(self, zs):
         omega_m0 = self._tracer.background.Omega_m(0.0)
@@ -547,12 +546,9 @@ class TATTContribution(IntrinsicAlignmentContribution):
         exactly to the II form when `other is self` (or another
         `TATTContribution` with identical parameters), and is the natural
         generalisation for a genuine cross-population II term otherwise.
-        `other`'s C1/C1delta/C2 are used when it exposes them (i.e. it's
-        also a `TATTContribution`); a plain `NLAContribution`
-        (NLA) has no C1delta/C2 of its own, so it's treated as
-        C1delta=C2=0 - the correct NLA limit, just cross-correlated against
-        this contribution's full TATT terms rather than assuming both sides
-        are identical.
+        The II branch only accepts another `TATTContribution`, whose own
+        C1/C1delta/C2 are used; any other IA model (NLA, NLA-M, ...) raises
+        `ValueError`.
 
         The `P_dd(z,k)` terms use the base spectrum of the fields the two
         sides trace (`bank.base`): `P_mm` against IA or lensing, the cb x
@@ -574,11 +570,16 @@ class TATTContribution(IntrinsicAlignmentContribution):
             )[None, :]
 
         if isinstance(other, IntrinsicAlignmentContribution):
-            c1_other = other._C1(zs) if hasattr(other, "_C1") else c1_self
+            if not isinstance(other, TATTContribution):
+                raise ValueError(
+                    f"TATTContribution cannot be paired with {type(other).__name__}: "
+                    "build both shear tracers with ia_model='TATT'."
+                )
+            c1_other = other._C1(zs)
             c1d_self = self._C1delta(zs)
-            c1d_other = other._C1delta(zs) if hasattr(other, "_C1delta") else 0.0
+            c1d_other = other._C1delta(zs)
             c2_self = self._C2(zs)
-            c2_other = other._C2(zs) if hasattr(other, "_C2") else 0.0
+            c2_other = other._C2(zs)
 
             term_00e = _kernel("tatt_A_0_0E") + _kernel("tatt_C_0_0E")
             term_0e2 = _kernel("tatt_A_0_E2") + _kernel("tatt_B_0_E2")
@@ -693,7 +694,7 @@ class TATTMContribution(IntrinsicAlignmentContribution):
     weighted kernel pair per term, as `NonLinearGalaxyBiasContribution`
     does for its per-bin biases.
 
-    Pairing with a different IA model (NLA, TATT) raises `ValueError`.
+    Pairing with a different IA model (NLA, NLA-M, TATT) raises `ValueError`.
 
     Args:
       tracer: the owning `ShearTracer`.
@@ -754,8 +755,8 @@ class TATTMContribution(IntrinsicAlignmentContribution):
 
         The per-bin amplitudes enter through `get_pk_terms` instead.
         """
-        h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / _C_KM_S
-        return self._tracer.dndz_shifted * h_over_c[None, :]
+        h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
+        return self._tracer.dndz_with_systematics * h_over_c[None, :]
 
     def _weighted_kernels(self, zs, bank: SpectraBank):
         """`C * compute_kernel` for C1, C1delta, C2 on `zs`.
@@ -852,6 +853,101 @@ class TATTMContribution(IntrinsicAlignmentContribution):
         return {"II": p_ii, "deltaI": p_delta_i}
 
 
+# ---------------------------------------------------------------------------
+# NLA-M (Wright et al. 2025, arXiv:2503.19441). The A2 = bTA = 0 limit of
+# TATT-M - NLA with per-bin amplitudes set by halo mass and red fraction.
+# ---------------------------------------------------------------------------
+
+
+def _nla_m_per_bin_amplitudes(nuisance_params, n_bins, alpha_M, beta_M, log10_M0):
+    """Per-bin NLA-M amplitude `a1^i = f_r^i * A1^i`, shape `(n_bins,)`.
+
+        A1^i = alphaM * (Mh^i/M0)^betaM
+
+    Reads the 1-indexed `log10_Mh_{i}` and `f_r_{i}` from `nuisance_params`.
+    `log10_Mh_{i}` and `log10_M0` must be in the same units (Msun/h).
+    """
+    log10_mh = jnp.asarray(
+        [nuisance_params[f"log10_Mh_{i + 1}"] for i in range(n_bins)]
+    )
+    f_r = jnp.asarray([nuisance_params[f"f_r_{i + 1}"] for i in range(n_bins)])
+    delta = log10_mh - log10_M0
+    A1 = alpha_M * 10.0 ** (delta * beta_M)
+    return f_r * A1
+
+
+class NLAMContribution(IntrinsicAlignmentContribution):
+    r"""NLA-M intrinsic alignments (Wright et al. 2025, arXiv:2503.19441).
+
+    NLA with per-bin amplitudes set by halo mass and red fraction, i.e.
+    TATT-M with `A2^i = bTA^i = 0`:
+
+        A1^i    = alphaM * (Mh^i/M0)^betaM
+        C1^i(z) = -f_r^i * A1^i * C_IA * Omega_m0 / D(z)
+
+    `P_II^{ij} = C1^i C1^j P_dd` has P_dd's k-shape, so, as for
+    `NLAContribution`, the per-bin amplitude is part of `compute_kernel` and
+    the engine uses the plain matter spectrum: no one-loop kernels and no
+    `tatt_loop_computer`. `D(z)` follows NLA's convention
+    (`ShearTracer.get_window_IA`): for a k-dependent growth factor, the
+    second column of the backend's k-grid, a linear-regime scale even on
+    nonlinear backends. TATT-M instead takes D(z) at k = 0.03 h/Mpc from
+    linear perturbations, so on backends with a scale-dependent growth
+    factor the TATT-M limit only holds up to this choice of k. There is no
+    `(1+z)^eta` evolution.
+
+    Pairing with `TATTContribution` or `TATTMContribution` raises
+    `ValueError` (from their `get_effective_pk`/`get_pk_terms`).
+
+    Args:
+      tracer: the owning `ShearTracer`.
+      alpha_M: normalisation of the A1-halo mass relation.
+      beta_M: slope of the A1-halo mass relation.
+      log10_M0: halo-mass pivot, log10(Msun/h).
+      C_IA: IA normalisation, as for `NLAContribution`.
+    """
+
+    nonlimber_spec = NonLimberSpec(
+        power=-1,
+        derivative=0,
+        ell_prefactor=ell_prefactor_spin2,
+        divide_by_chi2=True,
+    )
+
+    def __init__(
+        self,
+        tracer: "ShearTracer",
+        alpha_M: float,
+        beta_M: float,
+        log10_M0: float = 13.5,
+        C_IA: float = 0.0134,
+    ) -> None:
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: ShearTracer = weakref.proxy(tracer)
+        self.alpha_M = alpha_M
+        self.beta_M = beta_M
+        self.log10_M0 = log10_M0
+        self.C_IA = C_IA
+        self.a1 = _nla_m_per_bin_amplitudes(
+            tracer.nuisance_params, tracer.n_z_bins, alpha_M, beta_M, log10_M0
+        )
+
+    def compute_kernel(self, z):
+        """Per-bin NLA-M kernel `C1^i(z) * n_i(z) * H(z)/c`, shape `(n_bins, len(z))`."""
+        tracer = self._tracer
+        h_over_c = tracer.perturbations.background.hubble_parameter(z) / c_0
+        # Same D(z) as `ShearTracer.get_window_IA` (NLA).
+        ks: Any = getattr(tracer.perturbations, "k", None)
+        d_raw = tracer.perturbations.growth_factor(z, ks)
+        d = d_raw[:, 1] if getattr(d_raw, "ndim", 1) == 2 else d_raw
+        shape = -self.C_IA * tracer.background.Omega_m(0.0) / d
+        return (
+            self.a1[:, None]
+            * (shape * h_over_c)[None, :]
+            * tracer.dndz_with_systematics
+        )
+
+
 class ShearTracer:
     """Class for the kernel for Cosmic Shear."""
 
@@ -863,12 +959,16 @@ class ShearTracer:
         nuisance_params: dict,
         ia_model: "str | Contribution | None" = None,
         tatt_loop_computer: Optional[TATTLoopComputer] = None,
+        *,
+        dndz_redshift_model: str = "shift_stretch",
+        dndz_modes: np.ndarray | None = None,
     ):
         r"""Construct a tomographic cosmic-shear tracer.
 
         ``dndz`` is expected to have shape ``(n_bin, len(z))`` with
-        normalized distributions. Per-bin width transformations are applied
-        before redshift shifts. ``z`` must not contain zero.
+        normalized distributions. If `dndz_redshift_model="shift_stretch"`
+        per-bin width transformations are applied before redshift shifts.
+        ``z`` must not contain zero.
 
         Args:
           perturbations: Backend supplying background and perturbation
@@ -898,18 +998,34 @@ class ShearTracer:
             fiducial values, freeable like any other nuisance parameter),
             and per-bin `nuisance_params[f"log10_Mh_{i+1}"]`/
             `[f"f_r_{i+1}"]` for every tomographic bin - requires
-            `tatt_loop_computer` like `"TATT"` does. Advanced use: pass a
-            `Contribution` instance directly to use any other model.
+            `tatt_loop_computer` like `"TATT"` does. `"NLA-M"` builds an
+            `NLAMContribution` (TATT-M with `A2 = bTA = 0`) from
+            `["alphaM"]`, `["betaM"]`, optionally `.get("log10_M0", 13.5)`/
+            `.get("CIA", 0.0134)`, and the same per-bin `log10_Mh_{i+1}`/
+            `f_r_{i+1}`; it needs no `tatt_loop_computer`, and the NLA keys
+            `AIA`/`EtaIA`/`z0IA` are ignored: the amplitude comes from the
+            halo-mass power law (`alphaM`, `betaM`) and there is no redshift
+            evolution.
+            Advanced use: pass a `Contribution` instance directly to use any
+            other model.
           tatt_loop_computer: required when `ia_model="TATT"` or `"TATT-M"`
             (raises `ValueError` if omitted) - the one-loop kernel backend
             (see `TATTContribution`'s docstring). Pass
             `PBJTATTLoopComputer(perturbations)` for real FAST-PT-computed
             kernels, or any other object with the same `.compute(name)`
-            interface. Passing this with any other `ia_model` raises `ValueError`.
+            interface. Passing this with any other `ia_model` raises `ValueError`
+          dndz_redshift_model: Redshift-distribution systematic model.
+            `"shift_stretch"` applies the existing per-bin shifts and widths;
+            `"modes"` applies the supplied redshift modes.
+          dndz_modes: Fixed redshift modes, required when
+            `dndz_redshift_model="modes"`. Expected shape is `(n_modes, n_bin, len(z))`.
+            Their amplitudes are read from `nuisance_params`: `dndz_mode_shear_{k+1}`.
 
         Raises:
-          ValueError: If ``z`` contains zero, ``ia_model`` is unknown, or the
-            TATT loop-computer argument is inconsistent with ``ia_model``.
+          ValueError: If ``z`` contains zero, ``ia_model`` is unknown,
+            or ``dndz_redshift_model`` is unknown, or the
+            TATT loop-computer argument is inconsistent with ``ia_model``,
+            or the modes are missing or have an invalid shape.
         """
         check_nonzero_redshifts(z)
         self.perturbations = perturbations
@@ -923,18 +1039,20 @@ class ShearTracer:
             self.nuisance_params[f"multiplicative_bias_{i + 1}"]
             for i in range(dndz.shape[0])
         ]
-        self.dz_shear_i = [
-            self.nuisance_params[f"dz_shear_{i + 1}"] for i in range(dndz.shape[0])
-        ]
-        self.width_shear_i = [
-            self.nuisance_params[f"width_shear_{i + 1}"] for i in range(dndz.shape[0])
-        ]
         self.n_z_bins = dndz.shape[0]
         self.dndz = dndz
-        # Correct dndz for width_shear
-        self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_shear_i)
-        # Correct dndz_stretched for dz_shear
-        self.dndz_shifted = shift_dndz_jax(self.dndz_stretched, z, self.dz_shear_i)
+
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="shear",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
+
+        # Backward compatibility
+        self.dndz_shifted = self.dndz_with_systematics
 
         self.lensing = LensingContribution(self)
         self.ia = self._build_ia_contribution(
@@ -967,7 +1085,7 @@ class ShearTracer:
         tabulated TATT spectra) without building a `SpectraBank` by hand.
 
         Raises `ValueError` for `ia_model=None` (no IA contribution) or
-        `ia_model="NLA"` (whose P_II/P_deltaI share the matter Pk's
+        `ia_model="NLA"`/`"NLA-M"` (whose P_II/P_deltaI share the matter Pk's
         k-shape by construction: the amplitude is applied directly inside
         `compute_kernel`, not exposed as a separate grid) - neither has
         any effective-Pk grid to return, with or without `bin_i`/`bin_j`.
@@ -1007,7 +1125,7 @@ class ShearTracer:
                 "get_ia_effective_spectra() needs an IA model that defines "
                 "an effective power spectrum (currently ia_model='TATT' or "
                 f"'TATT-M'); this tracer's ia is {ia_name!r}, which has "
-                "none - either no IA contribution at all, or NLA "
+                "none - either no IA contribution at all, or NLA/NLA-M "
                 "(amplitude applied directly inside compute_kernel, not "
                 "exposed as a separate grid)."
             )
@@ -1066,7 +1184,8 @@ class ShearTracer:
         `TATTContribution`, which requires `tatt_loop_computer`
         (no illustrative default - see `TATTContribution`'s docstring);
         `"TATT-M"` builds a `TATTMContribution` (also requires
-        `tatt_loop_computer`); anything else must already be a
+        `tatt_loop_computer`); `"NLA-M"` builds an `NLAMContribution`
+        (no `tatt_loop_computer`); anything else must already be a
         `Contribution` instance, used as-is. `tatt_loop_computer` is only
         meaningful for `"TATT"`/`"TATT-M"`.
         """
@@ -1079,6 +1198,14 @@ class ShearTracer:
             return None
         if ia_model == "NLA":
             return NLAContribution(self)
+        if ia_model == "NLA-M":
+            return NLAMContribution(
+                self,
+                alpha_M=nuisance_params["alphaM"],
+                beta_M=nuisance_params["betaM"],
+                log10_M0=nuisance_params.get("log10_M0", 13.5),
+                C_IA=nuisance_params.get("CIA", 0.0134),
+            )
         if ia_model == "TATT":
             if tatt_loop_computer is None:
                 raise ValueError(
@@ -1119,8 +1246,8 @@ class ShearTracer:
             )
         if isinstance(ia_model, str):
             raise ValueError(
-                f"Unknown ia_model {ia_model!r}: expected 'NLA', 'TATT', "
-                "'TATT-M', or a Contribution instance."
+                f"Unknown ia_model {ia_model!r}: expected 'NLA', 'NLA-M', "
+                "'TATT', 'TATT-M', or a Contribution instance."
             )
         return ia_model
 
@@ -1128,12 +1255,14 @@ class ShearTracer:
         r"""Return the NLA intrinsic-alignment kernel on ``z``.
 
         The per-bin kernel is ``-H(z)/c * AIA * CIA * Omega_m0 *
-        ((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_shifted``, so ``AIA`` is the
+        ((1+z)/(1+z0IA))**EtaIA / D(z) * dndz_with_systematics``, so ``AIA`` is the
         amplitude at the pivot redshift ``z0IA`` (optional nuisance
         parameter, default 0.62, as in the case of the TATT implementation). If the backend returns a
         scale-dependent growth factor, the second tabulated k column is used;
-        otherwise its scale-independent result is used. TATT amplitudes are
-        represented in effective spectra rather than by this NLA window.
+        otherwise its scale-independent result is used. TATT and TATT-M carry
+        their amplitudes in their spectra (`get_effective_pk`/`get_pk_terms`),
+        not in this window. `NLAMContribution.compute_kernel` uses the same
+        D(z) convention as this method, so the two should be kept consistent.
 
         Args:
             z (array_like): Redshift evaluation grid.
@@ -1153,7 +1282,7 @@ class ShearTracer:
         factor = (
             -Hz / c_0 * A_IA * C_IA * Omega_m0 * ((1 + z) / (1 + z0_IA)) ** Eta_IA / Dz
         )
-        return np.einsum("ij, j->ij", self.dndz_shifted, factor)
+        return np.einsum("ij, j->ij", self.dndz_with_systematics, factor)
 
     def get_lensing_efficiency_bin(self, z, bin_idx):
         """Compute the legacy single-bin lensing efficiency.
@@ -1163,7 +1292,7 @@ class ShearTracer:
         window path uses :meth:`get_lensing_efficiency` instead.
         """
         interpolator = interpax.Akima1DInterpolator(
-            self.z, self.dndz_shifted[bin_idx, :]
+            self.z, self.dndz_with_systematics[bin_idx, :]
         )
         Ok, H0 = self.background.Omega_k0, self.background.H0
         x = np.linspace(0.0, 4, 200)
@@ -1184,7 +1313,7 @@ class ShearTracer:
         r"""
         Compute the discretized lensing efficiency for every bin.
 
-        The efficiency uses ``dndz_shifted`` and the grid distance-ratio
+        The efficiency uses ``dndz_with_systematics`` and the grid distance-ratio
         factor ``f_K(chi(z_source) - chi(z_lens)) / f_K(chi(z_source))``,
         contracted with cached
         stacked Simpson weights. The supplied redshift grid is used as both
@@ -1200,7 +1329,7 @@ class ShearTracer:
         -----
         - Assumes `z` is evenly spaced; spacing is inferred as `z[1] - z[0]`.
         - Uses a precomputed Simpson rule weight matrix (`cached_stacked_simpson`) for integration.
-        - `self.dndz_shifted` has shape ``(n_bin, len(z))``.
+        - `self.dndz_with_systematics` has shape ``(n_bin, len(z))``.
         - Efficiency is evaluated using `np.einsum`.
         """
         dz = z[1] - z[0]  # assuming equispaced!
@@ -1211,7 +1340,9 @@ class ShearTracer:
             / transverse_distance(rz, Ok, H0)[None, :]
         )
         w_matrix = cached_stacked_simpson(len(z))
-        result = np.einsum("ik, jk, jk->ij", self.dndz_shifted, rzrz, w_matrix) * dz
+        result = (
+            np.einsum("ik, jk, jk->ij", self.dndz_with_systematics, rzrz, w_matrix) * dz
+        )
         return result
 
     def get_window_lensing(self, z):

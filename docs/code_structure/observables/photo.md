@@ -121,7 +121,45 @@ tracer = ShearTracer(
 ```
 
 `TATTContribution` and `PBJTATTLoopComputer` both live in
-`cloelib.observables.photo.shear`, alongside `ShearTracer` itself.
+`cloelib.observables.photo.shear`, alongside `ShearTracer` itself. Pairing a
+TATT tracer with a tracer of any other IA model (e.g. NLA, NLA-M, TATT-M)
+raises `ValueError`.
+
+**Per-bin IA amplitude (NLA-M)**: `ia_model="NLA-M"` is the `A2 = bTA = 0`
+limit of TATT-M (see below): an NLA model whose amplitude
+`A1^i = alphaM * (Mh^i/M0)^betaM`, times `f_r^i`, is set per bin. It reads
+the same `"alphaM"/"betaM"` and per-bin `"log10_Mh_{i}"`/`"f_r_{i}"` keys as
+TATT-M, plus the optional `"log10_M0"/"CIA"`. The NLA keys
+`"AIA"/"EtaIA"/"z0IA"` are ignored: the amplitude comes from the halo-mass
+power law (`alphaM`, `betaM`) and there is no redshift evolution. As for
+NLA, the amplitude is part of the kernel and the engine integrates the plain
+matter power spectrum, so no `tatt_loop_computer` (and no `fast-pt`) is
+needed:
+
+```python
+tracer = ShearTracer(
+    perturbations=pert,
+    dndz=dndz_bins,
+    z=z,
+    nuisance_params={
+        **nuisance,  # shear systematics; its NLA keys are not used
+        "alphaM": 1.0,
+        "betaM": 0.5,
+        "log10_Mh_1": 13.5,  # log10(Mh / (Msun/h))
+        "f_r_1": 1.0,
+        "log10_Mh_2": 14.0,
+        "f_r_2": 0.5,
+    },
+    ia_model="NLA-M",
+)
+```
+
+NLA-M takes D(z) as NLA does, while TATT-M takes it at k = 0.03 h/Mpc from
+linear perturbations, so on backends with a scale-dependent growth factor
+the TATT-M limit only holds up to this choice of k (see #733).
+
+An NLA-M tracer can be cross-correlated with an NLA tracer: both amplitudes
+are in the kernels, so the II term is `C1_NLA^i * C1_NLA-M^j * P_dd`.
 
 **Per-bin IA amplitude (TATT-M)**: `ia_model="TATT-M"` switches to TATT-M
 (Herle et al. 2026, arXiv:2601.15851), a generalization of TATT where the
@@ -158,8 +196,8 @@ engine one `PkTerm` (a per-bin-weighted kernel pair and a power spectrum)
 per term of TATT's P_II/P_deltaI through `get_pk_terms`, the same mechanism
 `NonLinearGalaxyBiasContribution` uses for its per-bin biases. Use
 `tracer.get_ia_effective_spectra(bin_i=..., bin_j=...)` to inspect one bin
-pair's P_II/P_deltaI. Pairing a TATT-M tracer with an NLA or TATT tracer
-raises `ValueError`.
+pair's P_II/P_deltaI. Pairing a TATT-M tracer with an NLA, NLA-M or TATT
+tracer raises `ValueError`.
 
 ### PositionsTracer
 
@@ -199,6 +237,107 @@ tracer = PositionsTracer(
 window = tracer.get_window(z)
 ```
 
+### PositionsTracer_Weyl_GC
+
+Weyl-specific galaxy-clustering tracer built on top of `PositionsTracer`.
+
+**Location**: `cloelib/observables/photo/positions_Weyl.py`
+
+**What it does**:
+
+- Inherits from `PositionsTracer` and accepts a `Perturbations` object
+- Requires the perturbations object to provide a `z_ini` attribute and callable `sigma8_zini()` and `growth_since_zini()` methods
+- Forces the per-bin galaxy bias model (`galaxy_bias_model="per_bin"`)
+- Uses `bhat_binN` nuisance parameters for the galaxy bias times the matter fluctuation amplitude
+- Normalizes the clustering window by `sigma8_ini`
+- Computes the growth factor relative to `z_ini` through `growth_since_zini(z)`
+- Modifies the RSD and magnification windows by including one power of the growth factor normalized to `z_ini`
+- Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction
+
+**Usage for Weyl galaxy clustering**:
+
+`PositionsTracer_Weyl_GC` is intended to be combined with another `PositionsTracer_Weyl_GC` for galaxy clustering using the `bhat_binN` parameterization. This bias parameterization is shared with `PositionsTracer_Weyl_GGL`, allowing the two tracers to be used in a joint galaxy clustering + galaxy-galaxy lensing Weyl-potential analysis.
+
+**Notes**:
+
+- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylLinearPerturbations` and `WeylNonLinearPerturbations` both provide these; with the former the angular power spectra use the linear power spectra at `z_ini`, with the latter the boosted ones.
+- The `z_ini` attribute and the callable `sigma8_zini()` and `growth_since_zini()` methods are checked during initialization; an `AttributeError` is raised if any is missing.
+- The redshift `z_ini` is taken directly from the perturbations object.
+- The growth factor is normalized as `D(z, k=0.1) / D(z_ini, k=0.1)`, with `k` in 1/Mpc.
+- The `include_rsd` argument controls whether redshift-space distortions are included (default `False`).
+- This is a photometric tracer and still conforms to the `Tracer` protocol.
+- It reuses the parent `PositionsTracer` machinery for the inherited window pieces, including the magnification efficiency and `get_window`.
+- Note that the RSD contribution, when passing and instance of `PositionsTracer_Weyl_GC` twice to `AngularTwoPoint`, exactly matches the standard implementation (i.e. when passing a standard `PositionsTracer` instance). This is true for both the Limber and non-Limber calculation as verified in `test_Weyl_angular_two_point.py`.
+- `PositionsTracer_Weyl_GC` drops the argument `use_Pcb` from the parent class, thus enforcing the default value `use_Pcb = False`, meaning that the total matter power spectrum is always used.
+
+### PositionsTracer_Weyl_GGL
+
+Weyl-specific galaxy-galaxy lensing tracer built on top of `PositionsTracer`.
+
+**Location**: `cloelib/observables/photo/positions_Weyl.py`
+
+**What it does**:
+
+- Inherits from `PositionsTracer` and accepts a `Perturbations` object
+- Requires the perturbations object to provide a `z_ini` attribute and a callable `sigma8_zini()` and `growth_since_zini()` methods
+- Forces the per-bin galaxy bias model (`galaxy_bias_model="per_bin"`)
+- Uses `bhat_binN` nuisance parameters for the galaxy bias times the matter fluctuation amplitude
+- Uses `Jhat_binN` parameters, provided through the separate `Jhat_params` dictionary, for the per-bin Weyl potential amplitude
+- Modifies the clustering window with `Jhat`, `bhat`, `Omega_m(z)^{-1}`, and `sigma8_ini^{-2}`
+- Computes the growth factor relative to `z_ini` through `growth_since_zini(z)`
+- Modifies the RSD and magnification windows by including the square of the growth factor normalized to `z_ini`
+- Applies the same power of the growth factor to the RSD kernel of the beyond-Limber correction, although RSD is negligible for galaxy-galaxy lensing (see notes below).
+
+**Usage for Weyl galaxy-galaxy lensing**:
+
+`PositionsTracer_Weyl_GGL` is intended to be combined with a `ShearTracer` (constructed with `ia_model=None`) for a galaxy-galaxy lensing analysis sensitive to the Weyl potential parameters `Jhat_binN` as well as to `bhat_binN`.
+
+The intrinsic-alignment contribution can then be calculated separately using the standard `PositionsTracer` together with `ShearTracer_IAOnly`, both initialised with a standard perturbations object rather than a Weyl one. This allows the Weyl-modified lensing contribution and the standard intrinsic-alignment contribution to be treated independently.
+
+**Notes**:
+
+- The tracer accepts any `Perturbations` object providing the required Weyl-specific attributes and methods. In practice, `WeylLinearPerturbations` and `WeylNonLinearPerturbations` both provide these; with the former the angular power spectra use the linear power spectra at `z_ini`, with the latter the boosted ones.
+- The `z_ini` attribute and the callable `sigma8_zini()` and `growth_since_zini()` methods are checked during initialization; an `AttributeError` is raised if any is missing.
+- The redshift `z_ini` is taken directly from the perturbations object.
+- The growth factor is normalized as `D(z, k=0.1) / D(z_ini, k=0.1)`, with `k` in 1/Mpc.
+- The `include_rsd` argument controls whether redshift-space distortions are included (default `False`).
+- This is a photometric tracer and still conforms to the `Tracer` protocol.
+- It inherits the remaining tracer behavior from `PositionsTracer`.
+- The `ShearTracer` combined with `PositionsTracer_Weyl_GGL` must be built on the same Weyl perturbations object as the GGL tracer, to ensure that results do not depend on the order in which they are passed to `AngularTwoPoint` (which takes the power spectra from the first tracer only); `AngularTwoPoint` raises a `ValueError` otherwise.
+- Note that the beyond-Limber RSD contribution, when passing an instance of `PositionsTracer_Weyl_GGL` and `ShearTracer` to `AngularTwoPoint`, does not exactly match the standard implementation (i.e. when passing a standard `PositionsTracer` instance). This is due to a mismatch between between taking the growth factor once at the galaxy distance and distance to the lensing kernel, vs. twice at galaxy redshift (they only agree exactly in the Limber case). Given that the RSD contribution is negligible for galaxy-galaxy lensing, this mismatch does not cause any problems in practice.
+- `PositionsTracer_Weyl_GGL` drops the argument `use_Pcb` from the parent class, thus enforcing the default value `use_Pcb = False`, meaning that the total matter power spectrum is always used.
+
+### ShearTracer_IAOnly
+
+Shear tracer that computes only the intrinsic-alignment contribution, without the gravitational lensing contribution.
+
+**Location**: `cloelib/observables/photo/positions_Weyl.py`
+
+**What it does**:
+
+- Inherits from the standard `ShearTracer` class
+- Uses the same initialization arguments and intrinsic-alignment models as `ShearTracer`
+- Uses the NLA intrinsic-alignment model by default (`ia_model="NLA"`)
+- Supports other intrinsic-alignment models available in `ShearTracer`, including TATT
+- Overrides `get_contributions()` to return only the intrinsic-alignment contribution
+- Excludes the gravitational lensing contribution from the tracer's contributions
+- Raises a `ValueError` if no intrinsic-alignment model is provided (`ia_model=None`)
+
+**Usage for Weyl galaxy-galaxy lensing**:
+
+The Weyl galaxy-galaxy lensing contribution is computed using `PositionsTracer_Weyl_GGL` combined with a standard `ShearTracer` without intrinsic alignments (`ia_model=None`).
+
+The intrinsic-alignment contribution is computed separately using the standard `PositionsTracer` combined with `ShearTracer_IAOnly`, both initialised with a standard perturbations object (e.g. `CLASSNonLinearPerturbations`), not with `WeylLinearPerturbations` or `WeylNonLinearPerturbations`, so that the IA term uses the power spectrum at the actual redshift rather than the one at `z_ini`.
+
+This separation allows the gravitational lensing contribution to follow the Weyl prescription, while the intrinsic-alignment contribution is calculated using the standard prescription.
+
+**Notes**:
+
+- Unlike `ShearTracer`, `ShearTracer_IAOnly` requires an intrinsic-alignment model.
+- All intrinsic-alignment calculations are inherited from `ShearTracer`; only the selection of contributions is changed.
+- For the TATT model, the same `tatt_loop_computer` requirements as in `ShearTracer` apply.
+- The class remains compatible with the `Tracer` protocol.
+
 ### CMBLensingTracer
 
 For CMB weak gravitational lensing (convergence) measurements.
@@ -222,6 +361,97 @@ tracer = CMBLensingTracer(
 
 window = tracer.get_window(z)
 ```
+
+## Redshift Distribution Systematics
+
+Both `ShearTracer` and `PositionsTracer` support two models for
+redshift-distribution systematics, selected through the keyword-only
+argument `dndz_redshift_model`.
+
+### Shift-and-stretch model (default)
+
+The default model, `dndz_redshift_model="shift_stretch"`, applies
+a per-bin redshift shift and width variation to the input redshift
+distributions. This reproduces the original behaviour.
+
+The nuisance parameters are defined independently for each tomographic bin:
+
+- `dz_shear_{i}` and `width_shear_{i}` for `ShearTracer`.
+- `dz_pos_{i}` and `width_pos_{i}` for `PositionsTracer`.
+
+The bin index `i` is 1-indexed.
+
+### Redshift-mode model
+
+Alternatively, set `dndz_redshift_model="modes"` to model redshift uncertainties
+using a linear combination of fixed redshift-distribution modes. This model
+was developed for DESY6 (Bernstein et al. 2025, arXiv:2506.00758).
+
+The modes are passed through the `dndz_modes` argument, which must have
+shape `(n_modes, n_bins, n_z)`, where `n_modes` is the number of modes,
+`n_bins` the number of tomographic bins, and `n_z` the number of redshift
+samples.
+
+The perturbed distribution is constructed as
+
+$$
+n_i^{\mathrm{pert}}(z) =
+n_i(z) + \sum_{k=1}^{N_{\mathrm{modes}}}
+a_k\,m_{k,i}(z),
+$$
+
+where $m_{k,i}(z)$ is the $k$-th mode for bin $i$ and $a_k$ its
+corresponding nuisance amplitude. Negative values are clipped to zero,
+and each tomographic bin is subsequently renormalized.
+
+The nuisance parameters are named:
+
+- `dndz_mode_shear_{k}` for `ShearTracer`.
+- `dndz_mode_pos_{k}` for `PositionsTracer`.
+
+The mode index `k` is 1-indexed. For example, two modes require
+`dndz_mode_shear_1` and `dndz_mode_shear_2` for shear, or
+`dndz_mode_pos_1` and `dndz_mode_pos_2` for positions.
+
+The modes are fixed inputs, while their amplitudes are nuisance parameters
+that can be varied during parameter inference.
+
+**Example**:
+
+```python
+# Two redshift modes for two tomographic bins
+# Each mode has shape (n_bins, n_z)
+mode_1 = np.zeros_like(dndz_bins)
+mode_2 = np.zeros_like(dndz_bins)
+
+mode_1[0] = ...  # First mode in the first bin
+mode_2[1] = ...  # Second mode in the second bin
+
+dndz_modes = np.stack([mode_1, mode_2])
+
+nuisance = {
+    "multiplicative_bias_1": 0.0,
+    "multiplicative_bias_2": 0.0,
+    "dndz_mode_shear_1": 0.0,
+    "dndz_mode_shear_2": 0.0,
+    "AIA": 1.0,
+    "CIA": 0.0164,
+    "EtaIA": -0.41,
+}
+
+tracer = ShearTracer(
+    perturbations=pert,
+    dndz=dndz_bins,
+    z=z,
+    nuisance_params=nuisance,
+    dndz_redshift_model="modes",
+    dndz_modes=dndz_modes,
+)
+```
+
+When all mode amplitudes are zero, the fiducial redshift distributions
+are recovered, provided they are normalized. The default
+`shift_stretch` model does not require `dndz_modes`.
 
 ## Adding Your Own Tracer
 

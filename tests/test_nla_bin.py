@@ -179,6 +179,34 @@ def test_nla_bin_kernel_scales_with_each_bin_amplitude(cosmo_setup):
     np.testing.assert_array_equal(kernel[0], 0.0)
 
 
+def test_nla_bin_cl_uses_each_pair_amplitudes(cosmo_setup):
+    """With a different amplitude in every bin, the SHE-SHE C_ell of each
+    pair (i, j) uses A_IA^i on the i side and A_IA^j on the j side (A_i * A_j
+    for II, A_i or A_j for GI/IG).
+
+    The reference for pair (i, j) is the cross of two plain NLA tracers
+    (EtaIA = 0) with AIA = A_IA^i and AIA = A_IA^j: NLA x NLA is allowed and
+    both amplitudes are in the kernels. The negative amplitude checks the
+    signs."""
+    perturbations, z = cosmo_setup
+    a_ia = [0.6, 1.4, -0.5]
+    nla_bin = _nla_bin_tracer(perturbations, z, a_ia)
+    # One plain NLA tracer per amplitude, all bins set to that amplitude.
+    nla = [_nla_tracer(perturbations, z, 3, A_IA=a) for a in a_ia]
+
+    ells = np.logspace(1.0, np.log10(200), 6)
+    ks = np.asarray(perturbations.k)
+    cl_nla_bin = np.asarray(
+        AngularTwoPoint(nla_bin, nla_bin).get_Cl_tensor(ells, 0, ks)
+    )
+    for i in range(3):
+        for j in range(3):
+            cl_ref = np.asarray(
+                AngularTwoPoint(nla[i], nla[j]).get_Cl_tensor(ells, 0, ks)
+            )
+            np.testing.assert_allclose(cl_nla_bin[:, i, j], cl_ref[:, i, j], rtol=1e-10)
+
+
 def test_nla_bin_tatt_m_pairing_raises(cosmo_setup):
     """Pairing NLA-bin with TATT-M raises TATT-M's ValueError, in either
     order and through the full `get_Cl`."""

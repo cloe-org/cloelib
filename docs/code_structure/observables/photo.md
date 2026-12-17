@@ -122,8 +122,8 @@ tracer = ShearTracer(
 
 `TATTContribution` and `PBJTATTLoopComputer` both live in
 `cloelib.observables.photo.shear`, alongside `ShearTracer` itself. Pairing a
-TATT tracer with a tracer of any other IA model (e.g. NLA, NLA-M, TATT-M)
-raises `ValueError`.
+TATT tracer with a tracer of any other IA model (e.g. NLA, NLA-bin, NLA-M,
+TATT-M) raises `ValueError`.
 
 **Per-bin IA amplitude (NLA-M)**: `ia_model="NLA-M"` is the `A2 = bTA = 0`
 limit of TATT-M (see below): an NLA model whose amplitude

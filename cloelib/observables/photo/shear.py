@@ -462,8 +462,8 @@ class TATTContribution(IntrinsicAlignmentContribution):
     implementation already uses one constant this way with the same
     default value, 0.0134 - see Brown et al. 2002).
 
-    Pairing with a different IA model (e.g. NLA, NLA-M, TATT-M) raises
-    `ValueError`.
+    Pairing with a different IA model (e.g. NLA, NLA-bin, NLA-M, TATT-M)
+    raises `ValueError`.
 
     Args:
       tracer: the owning `ShearTracer`.
@@ -599,8 +599,8 @@ class TATTContribution(IntrinsicAlignmentContribution):
         `TATTContribution` with identical parameters), and is the natural
         generalisation for a genuine cross-population II term otherwise.
         The II branch only accepts another `TATTContribution`, whose own
-        C1/C1delta/C2 are used; any other IA model (NLA, NLA-M, ...) raises
-        `ValueError`.
+        C1/C1delta/C2 are used; any other IA model (NLA, NLA-bin, NLA-M,
+        ...) raises `ValueError`.
 
         The `P_dd(z,k)` terms use the base spectrum of the fields the two
         sides trace (`bank.base`): `P_mm` against IA or lensing, the cb x

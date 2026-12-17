@@ -873,6 +873,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "mballardini",
+      "name": "mballardini",
+      "avatar_url": "https://avatars.githubusercontent.com/u/15049513?v=4",
+      "profile": "https://github.com/mballardini",
+      "contributions": [
+        "code",
+        "bug"
+      ]
     }
   ]
 }

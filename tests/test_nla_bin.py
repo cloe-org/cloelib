@@ -231,6 +231,43 @@ def test_nla_bin_tatt_pairing_raises(cosmo_setup):
             AngularTwoPoint(t1, t2).get_Cl(ells, 0, ks)
 
 
+def test_nla_cross_nla_bin_is_c1_c1_pdd(cosmo_setup):
+    """Cross-correlating NLA with NLA-bin is allowed and gives
+    C1_NLA^i * C1_NLA-bin^j * P_dd: both amplitudes are in the kernels and
+    the engine integrates the plain matter spectrum (legacy engine).
+
+    Checked against NLA x NLA, with the second NLA tracer equal to the
+    NLA-bin one (uniform A_IA, EtaIA = 0), in both tracer orders. The first
+    NLA tracer has a different amplitude and EtaIA != 0, so the two sides
+    differ."""
+    perturbations, z = cosmo_setup
+    A_IA = 1.3
+    nla = ShearTracer(
+        perturbations=perturbations,
+        dndz=_dndz(2, z),
+        z=z,
+        nuisance_params=_shear_nuisance(2, AIA=0.8),
+        ia_model="NLA",
+    )
+    nla_bin = _nla_bin_tracer(perturbations, z, [A_IA] * 2)
+    nla_like_nla_bin = _nla_tracer(perturbations, z, 2, A_IA)
+    assert not needs_generalized_engine(
+        nla.get_contributions(), nla_bin.get_contributions()
+    )
+
+    ells = np.logspace(1.0, np.log10(200), 6)
+    ks = np.asarray(perturbations.k)
+    for cross, reference in (
+        ((nla, nla_bin), (nla, nla_like_nla_bin)),
+        ((nla_bin, nla), (nla_like_nla_bin, nla)),
+    ):
+        np.testing.assert_allclose(
+            np.asarray(AngularTwoPoint(*cross).get_Cl_tensor(ells, 0, ks)),
+            np.asarray(AngularTwoPoint(*reference).get_Cl_tensor(ells, 0, ks)),
+            rtol=1e-10,
+        )
+
+
 def test_nla_bin_with_nonlinear_bias_uses_b1_times_nla_bin_kernel(cosmo_setup):
     """Against `galaxy_bias_model="nonlinear"`, the galaxy-intrinsic cross is
     a single term: the b1 kernel times NLA-bin's own (amplitude-carrying)

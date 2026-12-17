@@ -164,19 +164,30 @@ are in the kernels, so the II term is `C1_NLA^i * C1_NLA-M^j * P_dd`.
 **Per-bin IA amplitude (NLA-bin)**: `ia_model="NLA-bin"` is NLA with a free
 amplitude per tomographic bin, `C1^i(z) = -A_IA^i * CIA * Omega_m0 / D(z)`,
 with no redshift evolution. It reads one `"AIA_{i}"` per bin (1-indexed) and
-optionally `"CIA"` (default 0.0134). As for NLA, the amplitude is part of
-the kernel and the engine integrates the plain matter power spectrum, so no
-`tatt_loop_computer` is needed:
+optionally `"CIA"` (default 0.0134). The NLA keys `"AIA"/"EtaIA"/"z0IA"`
+are ignored: each bin has its own amplitude and there is no redshift
+evolution. A missing `"AIA_{i}"` raises `KeyError`, e.g. when switching
+from `ia_model="NLA"` and keeping only `"AIA"`. As for NLA, the amplitude is
+part of the kernel and the engine integrates the plain matter power
+spectrum, so no `tatt_loop_computer` is needed:
 
 ```python
 tracer = ShearTracer(
     perturbations=pert,
     dndz=dndz_bins,
     z=z,
-    nuisance_params={**nuisance, "AIA_1": 0.8, "AIA_2": 1.3},
+    nuisance_params={
+        **nuisance,  # shear systematics; its NLA keys are not used
+        "AIA_1": 0.8,
+        "AIA_2": 1.3,
+    },
     ia_model="NLA-bin",
 )
 ```
+
+An NLA-bin tracer can be cross-correlated with an NLA tracer: both
+amplitudes are in the kernels, so the II term is
+`C1_NLA^i * C1_NLA-bin^j * P_dd`.
 
 **Per-bin IA amplitude (TATT-M)**: `ia_model="TATT-M"` switches to TATT-M
 (Herle et al. 2026, arXiv:2601.15851), a generalization of TATT where the

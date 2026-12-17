@@ -196,7 +196,9 @@ class NLABinContribution(IntrinsicAlignmentContribution):
         Dz_raw = tracer.perturbations.growth_factor(z, ks)
         Dz = Dz_raw[:, 1] if getattr(Dz_raw, "ndim", 1) == 2 else Dz_raw
         factor = -Hz / c_0 * self.C_IA * Omega_m0 / Dz
-        return np.einsum("i, ij, j->ij", self.A_IA, tracer.dndz_shifted, factor)
+        return np.einsum(
+            "i, ij, j->ij", self.A_IA, tracer.dndz_with_systematics, factor
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -1049,7 +1051,9 @@ class ShearTracer:
             `((1+z)/(1+z0IA))**EtaIA` scaling, default 0.62). `"NLA-bin"`
             builds `NLABinContribution` from per-bin
             `nuisance_params[f"AIA_{i+1}"]` and optionally
-            `.get("CIA", 0.0134)`, with no redshift evolution. `"TATT"` builds a
+            `.get("CIA", 0.0134)`; the NLA keys `AIA`/`EtaIA`/`z0IA` are
+            ignored: each bin has its own amplitude and there is no redshift
+            evolution. `"TATT"` builds a
             `TATTContribution` from `nuisance_params["AIA"]` (=A1),
             `nuisance_params["A2IA"]`, `nuisance_params["bTA"]`, and optionally
             `nuisance_params["Eta2IA"]`/`["z0IA"]` (default 0.0/0.62).
@@ -1331,8 +1335,9 @@ class ShearTracer:
         scale-dependent growth factor, the second tabulated k column is used;
         otherwise its scale-independent result is used. TATT and TATT-M carry
         their amplitudes in their spectra (`get_effective_pk`/`get_pk_terms`),
-        not in this window. `NLAMContribution.compute_kernel` uses the same
-        D(z) convention as this method, so the two should be kept consistent.
+        not in this window. `NLABinContribution.compute_kernel` and
+        `NLAMContribution.compute_kernel` use the same D(z) convention as this
+        method, so the three should be kept consistent.
 
         Args:
             z (array_like): Redshift evaluation grid.

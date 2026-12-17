@@ -308,7 +308,10 @@ def test_each_bin_pair_uses_its_own_mixing_matrix():
 
 @pytest.mark.parametrize(
     "tracer1, n_bins1, tracer2, n_bins2",
-    [(CMBLensingTracer, 1, PositionsTracer, 2), (PositionsTracer, 2, CMBLensingTracer, 1)],
+    [
+        (CMBLensingTracer, 1, PositionsTracer, 2),
+        (PositionsTracer, 2, CMBLensingTracer, 1),
+    ],
     ids=["CMBL-POS", "POS-CMBL"],
 )
 def test_cmbl_pos_several_bins(tracer1, n_bins1, tracer2, n_bins2):
@@ -325,7 +328,10 @@ def test_cmbl_pos_several_bins(tracer1, n_bins1, tracer2, n_bins2):
 
     assert set(result) == set(fake_cls)
     for i in (1, 2):
-        np.testing.assert_allclose(result[("CMBL", "POS", 1, i)].array, [i * 3.0, i * 5.0])
+        np.testing.assert_allclose(
+            result[("CMBL", "POS", 1, i)].array, [i * 3.0, i * 5.0]
+        )
+
 
 @pytest.mark.parametrize(
     "tracer1, n_bins1, tracer2, n_bins2",

@@ -122,8 +122,8 @@ tracer = ShearTracer(
 
 `TATTContribution` and `PBJTATTLoopComputer` both live in
 `cloelib.observables.photo.shear`, alongside `ShearTracer` itself. Pairing a
-TATT tracer with a tracer of any other IA model (e.g. NLA, NLA-M, TATT-M)
-raises `ValueError`.
+TATT tracer with a tracer of any other IA model (e.g. NLA, NLA-bin, NLA-M,
+TATT-M) raises `ValueError`.
 
 **Per-bin IA amplitude (NLA-M)**: `ia_model="NLA-M"` is the `A2 = bTA = 0`
 limit of TATT-M (see below): an NLA model whose amplitude
@@ -161,6 +161,34 @@ the TATT-M limit only holds up to this choice of k (see #733).
 An NLA-M tracer can be cross-correlated with an NLA tracer: both amplitudes
 are in the kernels, so the II term is `C1_NLA^i * C1_NLA-M^j * P_dd`.
 
+**Per-bin IA amplitude (NLA-bin)**: `ia_model="NLA-bin"` is NLA with a free
+amplitude per tomographic bin, `C1^i(z) = -A_IA^i * CIA * Omega_m0 / D(z)`,
+with no redshift evolution. It reads one `"AIA_{i}"` per bin (1-indexed) and
+optionally `"CIA"` (default 0.0134). The NLA keys `"AIA"/"EtaIA"/"z0IA"`
+are ignored: each bin has its own amplitude and there is no redshift
+evolution. A missing `"AIA_{i}"` raises `KeyError`, e.g. when switching
+from `ia_model="NLA"` and keeping only `"AIA"`. As for NLA, the amplitude is
+part of the kernel and the engine integrates the plain matter power
+spectrum, so no `tatt_loop_computer` is needed:
+
+```python
+tracer = ShearTracer(
+    perturbations=pert,
+    dndz=dndz_bins,
+    z=z,
+    nuisance_params={
+        **nuisance,  # shear systematics; its NLA keys are not used
+        "AIA_1": 0.8,
+        "AIA_2": 1.3,
+    },
+    ia_model="NLA-bin",
+)
+```
+
+An NLA-bin tracer can be cross-correlated with an NLA tracer: both
+amplitudes are in the kernels, so the II term is
+`C1_NLA^i * C1_NLA-bin^j * P_dd`.
+
 **Per-bin IA amplitude (TATT-M)**: `ia_model="TATT-M"` switches to TATT-M
 (Herle et al. 2026, arXiv:2601.15851), a generalization of TATT where the
 IA amplitude (C1/C2/C1delta) is tied to each tomographic bin's halo mass
@@ -196,8 +224,8 @@ engine one `PkTerm` (a per-bin-weighted kernel pair and a power spectrum)
 per term of TATT's P_II/P_deltaI through `get_pk_terms`, the same mechanism
 `NonLinearGalaxyBiasContribution` uses for its per-bin biases. Use
 `tracer.get_ia_effective_spectra(bin_i=..., bin_j=...)` to inspect one bin
-pair's P_II/P_deltaI. Pairing a TATT-M tracer with an NLA, NLA-M or TATT
-tracer raises `ValueError`.
+pair's P_II/P_deltaI. Pairing a TATT-M tracer with an NLA, NLA-bin, NLA-M or
+TATT tracer raises `ValueError`.
 
 ### PositionsTracer
 

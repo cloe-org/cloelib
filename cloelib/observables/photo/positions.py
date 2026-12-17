@@ -468,7 +468,8 @@ class NonLinearGalaxyBiasContribution:
 
     `P_g,delta` is used for every pairing with a non-density contribution
     (`LensingContribution`, `MagnificationContribution`, a CMB-lensing
-    kernel, ...) except an `IntrinsicAlignmentContribution` (NLA, NLA-M or TATT):
+    kernel, ...) except an `IntrinsicAlignmentContribution` (NLA, NLA-bin,
+    NLA-M or TATT):
     there, only the *linear*-bias term `b1 P_dd` is used (`get_pk_terms`
     returns a single `b1 * matter_pk` term, deferring the rest of the
     amplitude to the IA side's own kernel; an IA model with its own

@@ -49,6 +49,7 @@ pbjcosmo = ["pbjcosmo"]
 pybird = ["pybird-lss"]
 fastpt = ["fast-pt"]
 FlamingoBaryonResponseEmulator = ["FlamingoBaryonResponseEmulator"]
+BCemu = ["BCemu"]
 
 mgclassy = ["mgclassy==2.9.4.5"]
 

@@ -306,6 +306,53 @@ def test_each_bin_pair_uses_its_own_mixing_matrix():
     np.testing.assert_allclose(result[("POS", "POS", 2, 2)].array, [9.0, 15.0])
 
 
+@pytest.mark.parametrize(
+    "tracer1, n_bins1, tracer2, n_bins2",
+    [(CMBLensingTracer, 1, PositionsTracer, 2), (PositionsTracer, 2, CMBLensingTracer, 1)],
+    ids=["CMBL-POS", "POS-CMBL"],
+)
+def test_cmbl_pos_several_bins(tracer1, n_bins1, tracer2, n_bins2):
+    cl = [1.0, 2.0, 3.0]
+    fake_cls = {("CMBL", "POS", 1, i): cl for i in (1, 2)}
+    mixing_matrices = {("CMBL", "POS", 1, i): i * SUM_NEIGHBOURS for i in (1, 2)}
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1, n_bins1),
+        make_tracer(tracer2, n_bins2),
+        fake_cls,
+        mixing_matrices,
+    )
+
+    assert set(result) == set(fake_cls)
+    for i in (1, 2):
+        np.testing.assert_allclose(result[("CMBL", "POS", 1, i)].array, [i * 3.0, i * 5.0])
+
+@pytest.mark.parametrize(
+    "tracer1, n_bins1, tracer2, n_bins2",
+    [(CMBLensingTracer, 1, ShearTracer, 2), (ShearTracer, 2, CMBLensingTracer, 1)],
+    ids=["CMBL-SHE", "SHE-CMBL"],
+)
+def test_cmbl_she_several_bins(tracer1, n_bins1, tracer2, n_bins2):
+    E = [1.0, 2.0, 3.0]
+    B = [10.0, 20.0, 30.0]
+
+    fake_cls = {("CMBL", "SHE", 1, i): [E, B] for i in (1, 2)}
+    mixing_matrices = {("CMBL", "SHE", 1, i): i * SUM_NEIGHBOURS for i in (1, 2)}
+
+    result = compute_pseudo_cl(
+        make_tracer(tracer1, n_bins1),
+        make_tracer(tracer2, n_bins2),
+        fake_cls,
+        mixing_matrices,
+    )
+
+    assert set(result) == set(fake_cls)
+    for i in (1, 2):
+        E_out, B_out = result[("CMBL", "SHE", 1, i)].array
+        np.testing.assert_allclose(E_out, [i * 3.0, i * 5.0])
+        np.testing.assert_allclose(B_out, [i * 30.0, i * 50.0])
+
+
 def test_output_keeps_the_mixing_matrix_ells():
     # The pseudo-Cl is given at the output multipoles of the mixing matrix,
     # so the ell values and bin edges must be copied from it.

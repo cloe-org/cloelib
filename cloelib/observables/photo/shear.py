@@ -201,6 +201,12 @@ class PBJTATTLoopComputer:
     named `SpectrumRequest`s (and across `get_Cl` calls, as long as the
     k-grid doesn't change) instead of re-running FAST-PT per kernel name.
 
+    The `tatt_0_tE` kernel corrects a bug in fast-pt 4.1.1, whose `IA_ct`
+    returns the (13) part of `P_0tE` a factor 2 too large (see
+    `_kernels_for`). The correction is only verified for that version, which
+    `cloelib[fastpt]` pins; requesting `tatt_0_tE` with any other version
+    raises a `UserWarning`.
+
     Takes the *same* `perturbations` object you'd pass to `ShearTracer` -
     typically nonlinear (a halo model/emulator backend, for the tree-level
     P_dd term), but FAST-PT's one-loop integrals are only valid starting

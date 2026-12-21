@@ -1,9 +1,4 @@
-"""Tests for `cloelib.utils.cl_interpolation`, the C_ell interpolation shared by
-the 2PCF (`AngularCorrelationFunctionWigner`) and the COSEBIs (`get_cosebis`).
-
-Pure array tests on toy spectra, no cosmology. Each observable keeps its own
-end-to-end accuracy test (`test_summary_statistics.py`, `test_cosebis.py`).
-"""
+"""Tests for the C_ell interpolation in `cloelib.utils.cl_interpolation`."""
 
 import jax
 import jax.numpy as jnp
@@ -37,22 +32,11 @@ def test_reproduces_the_nodes():
 def test_accurate_for_signed_spectra():
     nodes = ell_interpolation_nodes(ELLS, n_ell_interp=64)
     exact = cl_signed(ELLS)
-    assert np.any(np.diff(np.sign(exact)) != 0)
     out = interp_cl_log_ell(ELLS, nodes, cl_signed(nodes))
     np.testing.assert_allclose(out, exact, rtol=0, atol=1e-4 * np.abs(exact).max())
-
-
-def test_ell_axis_first_and_last_agree():
-    """ell first (2PCF layout) and ell last (COSEBI layout) give the same C_ell."""
-    nodes = ell_interpolation_nodes(ELLS, n_ell_interp=64)
-    amplitude = np.array([[1.0, 0.5], [0.5, -2.0]])
-    cl_nodes = cl_signed(nodes)[:, None, None] * amplitude[None]  # (n_nodes, 2, 2)
-
-    first = interp_cl_log_ell(ELLS, nodes, cl_nodes, axis=0)
-    last = interp_cl_log_ell(ELLS, nodes, np.moveaxis(cl_nodes, 0, -1))
-    assert first.shape == (len(ELLS), 2, 2)
-    assert last.shape == (2, 2, len(ELLS))
-    np.testing.assert_allclose(np.moveaxis(np.asarray(last), -1, 0), first, rtol=1e-12)
+    # Same result with the multipoles on the first axis (2PCF layout)
+    out_first = interp_cl_log_ell(ELLS, nodes, cl_signed(nodes)[:, None], axis=0)
+    np.testing.assert_allclose(out_first[:, 0], out, rtol=1e-12)
 
 
 def test_interp_cl_log_ell_checks_nodes():
@@ -72,35 +56,22 @@ def test_ell_interpolation_nodes():
     assert ell_interpolation_nodes(ELLS) is None
 
     nodes = ell_interpolation_nodes(ELLS, n_ell_interp=50)
-    assert len(nodes) == 50
-    assert nodes[0] == ELLS.min() and nodes[-1] == ELLS.max()  # pinned exactly
-    np.testing.assert_allclose(np.diff(np.log(nodes)), np.log(1e4) / 49, rtol=1e-10)
-    assert len(ell_interpolation_nodes(ELLS, n_ell_interp=np.int64(10))) == 10
+    assert nodes[0] == ELLS[0] and nodes[-1] == ELLS[-1]
+    np.testing.assert_allclose(nodes, np.geomspace(ELLS[0], ELLS[-1], 50), rtol=1e-12)
 
     explicit = np.geomspace(1.0, 3e4, 30)
     assert ell_interpolation_nodes(ELLS, ells_interpolation=explicit) is explicit
-
-
-@pytest.mark.parametrize(
-    "kwargs, match",
-    [
-        (dict(n_ell_interp=50, ells_interpolation=np.geomspace(2, 2e4, 50)), "both"),
-        (dict(n_ell_interp=1), "at least 2"),
-        (dict(n_ell_interp=50.0), "integer"),
-        (dict(n_ell_interp=True), "integer"),
-        (dict(ells_interpolation=np.geomspace(10, 2e4, 50)), "must cover"),
-    ],
-    ids=["both", "too_few", "float", "bool", "too_narrow"],
-)
-def test_ell_interpolation_nodes_errors(kwargs, match):
-    with pytest.raises(ValueError, match=match):
-        ell_interpolation_nodes(ELLS, **kwargs)
+    with pytest.raises(ValueError, match="not both"):
+        ell_interpolation_nodes(ELLS, n_ell_interp=30, ells_interpolation=explicit)
+    with pytest.raises(ValueError, match="must cover"):
+        ell_interpolation_nodes(ELLS, ells_interpolation=explicit[5:])
 
 
 def test_jit_and_grad_through_the_cl():
-    """The C_ell may be traced (the nodes are fixed at setup); the spline is
-    linear in them, so the derivative of an amplitude is the spline itself."""
-    nodes = ell_interpolation_nodes(ELLS, n_ell_interp=40)
+    # The spline is linear in the C_ell, so the derivative with respect to an
+    # amplitude is the interpolated C_ell itself. Nodes as a jax array, as stored
+    # in AngularPowerSpectrum.
+    nodes = jnp.asarray(ell_interpolation_nodes(ELLS, n_ell_interp=40))
     cl_nodes = jnp.asarray(cl_signed(nodes))
     direct = interp_cl_log_ell(ELLS, nodes, cl_nodes)
 

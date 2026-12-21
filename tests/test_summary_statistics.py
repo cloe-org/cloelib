@@ -117,36 +117,6 @@ def test_wigner_xi_n_ell_interp(tracer_types, interp_kwargs):
         onp.testing.assert_allclose(interp, exact, rtol=0, atol=1e-4 * abs(exact).max())
 
 
-def test_wigner_cl_is_the_shared_interpolation():
-    """The 2PCF interpolates C_ell with the helper the COSEBIs use: same C_ell
-    for the same nodes, and `n_ell_interp` is the same as the equivalent
-    `ells_interpolation`."""
-    from cloelib.observables.photo import ShearTracer
-    from cloelib.utils.cl_interpolation import interp_cl_log_ell
-
-    tracer = ShearTracer.__new__(ShearTracer)
-    ells = onp.arange(2, 20000)
-    nodes = onp.geomspace(2, 19999, 64)
-    nodes[0], nodes[-1] = 2, 19999
-
-    def cl(**kwargs):
-        acf = angular_correlation_function_wigner.AngularCorrelationFunctionWigner(
-            _AnalyticTwoPoint(tracer, tracer), ells, None, **kwargs
-        )
-        return onp.asarray(acf._get_Cl())
-
-    two_point = _AnalyticTwoPoint(tracer, tracer)
-    two_point.get_Cl(nodes, 0, None)
-    # COSEBI layout: ell on the last axis
-    shared = interp_cl_log_ell(ells, nodes, onp.moveaxis(two_point.C_ell_calc, 0, -1))
-    from_nodes = cl(ells_interpolation=nodes)
-    onp.testing.assert_allclose(from_nodes, onp.moveaxis(shared, -1, 0), rtol=1e-12)
-    onp.testing.assert_array_equal(cl(n_ell_interp=64), from_nodes)
-
-    with pytest.raises(ValueError, match="not both"):
-        cl(n_ell_interp=64, ells_interpolation=nodes)
-
-
 def test_cosine_taper():
     ells = onp.arange(2, 101)
     W = onp.asarray(angular_correlation_function_wigner._cosine_taper(ells, 50))

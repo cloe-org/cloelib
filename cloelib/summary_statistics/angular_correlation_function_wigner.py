@@ -279,8 +279,7 @@ class AngularCorrelationFunctionWigner(AngularCorrelationFunction):
             ks (jnp.ndarray): Wavenumber grid (only needed for computing Cl via angular_two_point).
             n_ell_interp (int, optional): If given, Cl is computed only at this many
                 log-spaced multipoles between ``min(ells)`` and ``max(ells)`` and
-                interpolated onto ``ells`` with
-                `cloelib.utils.cl_interpolation.interp_cl_log_ell`.
+                interpolated onto ``ells`` (cubic spline of ell^2 Cl in log ell).
                 This makes `get_xi` much faster for dense ``ells``
                 (e.g. ``arange(2, 60000)``) at a small accuracy cost; check the
                 number of nodes for your setup. Defaults to None, which computes
@@ -292,19 +291,14 @@ class AngularCorrelationFunctionWigner(AngularCorrelationFunction):
                 convergence of xi(theta) with ``max(ells)``, e.g.
                 ``ells = arange(2, 60001)`` with ``ell_taper_start=30000``.
                 Must be smaller than ``max(ells)``. Defaults to None (no taper).
-            ells_interpolation (jnp.ndarray, optional): Explicit multipoles at
-                which Cl is computed and then interpolated onto ``ells``, as with
-                ``n_ell_interp``. Must be strictly increasing and cover ``ells``.
-                Only one of ``n_ell_interp`` and ``ells_interpolation`` may be
-                given. Defaults to None.
+            ells_interpolation (jnp.ndarray, optional): Multipoles at which Cl is
+                computed instead of ``n_ell_interp`` log-spaced ones. Must cover
+                ``ells``. Defaults to None.
         """
         self.angular_two_point = angular_two_point
         self.ells = ells
         self.ks = ks
         self.n_ell_interp = n_ell_interp
-        self.ells_interpolation = ells_interpolation
-        # Nodes of the Cl interpolation (None: no interpolation), checked here
-        # so that a bad grid fails at setup rather than in get_xi.
         self.ell_nodes = ell_interpolation_nodes(ells, n_ell_interp, ells_interpolation)
         self.ell_taper_start = ell_taper_start
         if ell_taper_start is not None and not ell_taper_start < float(

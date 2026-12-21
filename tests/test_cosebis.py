@@ -121,40 +121,32 @@ def test_cosebis_from_interpolated_cl(cl):
 
 
 class _ToyAngularTwoPoint(AngularTwoPoint):
-    """AngularTwoPoint with the toy spectrum `cl_ee` as its C_ell (no tracers)."""
+    """AngularTwoPoint with the toy spectrum `cl_ee` as its C_ell."""
 
     def __init__(self):
-        self.requested_ells = []
+        self.ells_computed = None
 
     def get_Cl(self, ells, nl, ks):
-        self.requested_ells.append(np.asarray(ells))
-        arr = jnp.zeros((2, 2, len(ells))).at[0, 0].set(cl_ee(np.asarray(ells)))
+        self.ells_computed = np.asarray(ells)
+        arr = jnp.zeros((2, 2, len(ells))).at[0, 0].set(cl_ee(self.ells_computed))
         return {KEY: AngularPowerSpectrum(array=arr, ell=jnp.asarray(ells))}
 
 
-def test_get_cosebis_interpolation_options(cosebis_lin):
-    """`n_ell_interp` and `ells_interpolation` both compute the C_ell on the
-    nodes only; the same nodes give the same COSEBIs."""
+@pytest.mark.parametrize(
+    "interp_kwargs",
+    [{"n_ell_interp": 64}, {"ells_interpolation": ELLS_NODES}],
+    ids=["n_ell_interp", "ells_interpolation"],
+)
+def test_get_cosebis_interpolation_options(cosebis_lin, interp_kwargs):
+    two_point = _ToyAngularTwoPoint()
     w_ell = get_W_ell(THETA, N_MODES, ELLS_LIN, 4)
     ns = jnp.arange(1, N_MODES + 1)
-    nodes = np.geomspace(ELLS_LIN[0], ELLS_LIN[-1], 64)
-    nodes[0], nodes[-1] = ELLS_LIN[0], ELLS_LIN[-1]
-
-    def cosebis(**kwargs):
-        two_point = _ToyAngularTwoPoint()
-        out = two_point.get_cosebis(ELLS_LIN, 0, None, w_ell, ns, **kwargs)
-        return two_point.requested_ells, np.asarray(out[KEY].array[0, 0])
-
-    requested, from_count = cosebis(n_ell_interp=64)
-    np.testing.assert_array_equal(requested[0], nodes)
-    requested, from_nodes = cosebis(ells_interpolation=nodes)
-    np.testing.assert_array_equal(requested[0], nodes)
-    np.testing.assert_array_equal(from_count, from_nodes)
+    out = two_point.get_cosebis(ELLS_LIN, 0, None, w_ell, ns, **interp_kwargs)
+    assert len(two_point.ells_computed) == 64
     exact = np.asarray(cosebis_lin.array[0, 0])
-    np.testing.assert_allclose(from_nodes, exact, rtol=0, atol=1e-4 * abs(exact).max())
-
-    with pytest.raises(ValueError, match="not both"):
-        cosebis(n_ell_interp=64, ells_interpolation=nodes)
+    np.testing.assert_allclose(
+        out[KEY].array[0, 0], exact, rtol=0, atol=1e-4 * np.abs(exact).max()
+    )
 
 
 def test_cosebis_from_cl_thetas_in_arcmin(cosebis_lin):

@@ -1615,16 +1615,15 @@ class AngularTwoPoint:
         """Compute EE and BB COSEBIs from angular power spectra.
 
         Delegates to the module-level :func:`get_cosebis_from_cl`. See that
-        function for full parameter documentation. If `ells_interpolation`
-        (explicit nodes) or `n_ell_interp` (number of log-spaced nodes between
-        ``min(ells)`` and ``max(ells)``) is given, the C_ell are computed at the
-        nodes and interpolated onto `ells` with
-        :func:`cloelib.utils.cl_interpolation.interp_cl_log_ell`. Only one of
-        the two may be given; by default the C_ell are computed at every
-        multipole in `ells`.
+        function for full parameter documentation. If `ells_interpolation` or
+        `n_ell_interp` (number of log-spaced multipoles) is given, the C_ell are
+        computed there and interpolated onto `ells`.
         """
         ell_nodes = ell_interpolation_nodes(ells, n_ell_interp, ells_interpolation)
-        cells = self.get_Cl(ells if ell_nodes is None else ell_nodes, nl, ks)
+        if ell_nodes is None:
+            cells = self.get_Cl(ells, nl, ks)
+        else:
+            cells = self.get_Cl(ell_nodes, nl, ks)
 
         return get_cosebis_from_cl(
             cells,

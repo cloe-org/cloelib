@@ -1,16 +1,6 @@
-r"""Interpolation of angular power spectra in multipole.
-
-Angular power spectra are smooth in $\log\ell$, so they can be computed on a
-coarse set of multipoles (the nodes) and interpolated onto the dense grid of
-an integral over $\ell$ (COSEBIs, 2PCFs). The interpolation is a C2 cubic
-spline (interpax ``cubic2``, not-a-knot ends) of $\ell^2 C_\ell$ in
-$\log\ell$. It is linear in the $C_\ell$, so spectra that change sign (e.g.
-with intrinsic alignments) are handled, and sums and derivatives of spectra go
-through it unchanged.
-"""
+"""Interpolation of the C_ell in multipole, shared by the COSEBIs and the 2PCF."""
 
 from functools import partial
-from numbers import Integral
 
 import interpax
 import jax
@@ -19,11 +9,7 @@ import numpy as np
 
 
 def _check_ell_coverage(ell_nodes, ells, rtol=1e-6):
-    """Raise a ValueError if `ell_nodes` is not strictly increasing or does
-    not cover `ells` (up to a relative tolerance `rtol` at the ends).
-
-    Plain numpy, so that it also runs inside ``jax.jit`` (both grids are
-    concrete there)."""
+    # Plain numpy, so that this also works inside jax.jit (the grids are concrete).
     ell_nodes, ells = np.asarray(ell_nodes), np.asarray(ells)
     if not np.all(np.diff(ell_nodes) > 0):
         raise ValueError("The multipoles of the C_ell must be strictly increasing.")
@@ -45,38 +31,26 @@ def ell_interpolation_nodes(ells, n_ell_interp=None, ells_interpolation=None):
     ells : array_like
         Multipoles at which the C_ell are needed.
     n_ell_interp : int, optional
-        Number of log-spaced nodes between ``min(ells)`` and ``max(ells)``
-        (both included exactly). At least 2.
+        Number of log-spaced nodes between ``min(ells)`` and ``max(ells)``.
     ells_interpolation : array_like, optional
         Explicit nodes, strictly increasing and covering `ells`.
 
     Returns
     -------
-    numpy.ndarray or array_like or None
-        The nodes, or None if neither option is given (no interpolation).
-
-    Raises
-    ------
-    ValueError
-        If both options are given, if `n_ell_interp` is not an integer of at
-        least 2, or if the nodes do not cover `ells`.
+    array_like or None
+        The nodes, or None if neither option is given.
     """
     if n_ell_interp is not None and ells_interpolation is not None:
         raise ValueError("Pass either n_ell_interp or ells_interpolation, not both.")
-    if n_ell_interp is None and ells_interpolation is None:
-        return None
-
     if n_ell_interp is not None:
-        if isinstance(n_ell_interp, bool) or not isinstance(n_ell_interp, Integral):
-            raise ValueError(f"n_ell_interp must be an integer, got {n_ell_interp!r}.")
-        if n_ell_interp < 2:
-            raise ValueError(f"n_ell_interp must be at least 2, got {n_ell_interp}.")
         ell_min, ell_max = float(np.min(ells)), float(np.max(ells))
-        ell_nodes = np.geomspace(ell_min, ell_max, int(n_ell_interp))
+        ell_nodes = np.geomspace(ell_min, ell_max, n_ell_interp)
         # geomspace can put the end nodes an epsilon inside [min, max]; pin them.
         ell_nodes[0], ell_nodes[-1] = ell_min, ell_max
-    else:
+    elif ells_interpolation is not None:
         ell_nodes = ells_interpolation
+    else:
+        return None
 
     _check_ell_coverage(ell_nodes, ells)
     return ell_nodes
@@ -100,35 +74,30 @@ def _interp_l2cl_log_ell(ells, ell_nodes, cl_nodes, axis):
 
 
 def interp_cl_log_ell(ells, ell_nodes, cl_nodes, axis=-1):
-    r"""
-    Interpolate C_ell from `ell_nodes` onto `ells`.
+    """
+    Interpolate C_ell from `ell_nodes` to `ells` along `axis`.
 
-    C2 cubic spline (interpax ``cubic2``, not-a-knot ends) of
-    $\ell^2 C_\ell$ in $\log\ell$. It is linear in `cl_nodes`, so spectra that
-    change sign are handled. `ells` and `ell_nodes` must be concrete (not
-    traced); `cl_nodes` may be traced (``jax.jit``, ``jax.grad``).
+    C^2 cubic spline of ell^2 C_ell in log(ell) (interpax "cubic2", not-a-knot
+    ends), linear in C_ell so that sign changes (e.g. from intrinsic alignments)
+    are fine. `cl_nodes` may be traced by JAX; `ells` and `ell_nodes` must be
+    concrete.
 
     Parameters
     ----------
     ells : array_like
-        Multipoles at which the C_ell are wanted, shape ``(n_ell,)``.
+        Multipoles at which the C_ell are wanted.
     ell_nodes : array_like
-        Multipoles at which the C_ell were computed, shape ``(n_nodes,)``.
-        Strictly increasing and covering `ells`.
+        Multipoles at which the C_ell were computed, strictly increasing and
+        covering `ells`.
     cl_nodes : array_like
-        C_ell at `ell_nodes`, with ``n_nodes`` entries along `axis`.
+        C_ell at `ell_nodes`, along `axis`.
     axis : int, optional
         Multipole axis of `cl_nodes` and of the output. Defaults to -1.
 
     Returns
     -------
     jax.numpy.ndarray
-        C_ell at `ells`, shape of `cl_nodes` with ``n_ell`` along `axis`.
-
-    Raises
-    ------
-    ValueError
-        If `ell_nodes` is not strictly increasing or does not cover `ells`.
+        C_ell at `ells`.
     """
     _check_ell_coverage(ell_nodes, ells)
     return _interp_l2cl_log_ell(

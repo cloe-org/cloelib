@@ -7,9 +7,9 @@ from cosmolib.data import AngularPowerSpectrum, TwoPointCorrelationFunction
 
 from cloelib.utils.math_functions import quadrature_weights, simpsons_weights_jit
 from cloelib.summary_statistics.angular_two_point import (
+    AngularTwoPoint,
     get_cosebis_from_cl,
     get_cosebis_from_2pcf,
-    interp_cl_log_ell,
 )
 
 pytest.importorskip("pylevin")
@@ -120,20 +120,41 @@ def test_cosebis_from_interpolated_cl(cl):
     np.testing.assert_allclose(interp, exact, rtol=0, atol=1e-4 * np.abs(exact).max())
 
 
-def test_interp_cl_log_ell_checks_nodes():
-    # jnp.geomspace misses its end points by rounding; that must still be accepted
-    nodes = jnp.geomspace(ELLS_LIN[0], ELLS_LIN[-1], 64)
-    assert jnp.isfinite(
-        interp_cl_log_ell(jnp.asarray(ELLS_LIN), nodes, cl_ee(nodes))
-    ).all()
+class _ToyAngularTwoPoint(AngularTwoPoint):
+    """AngularTwoPoint with the toy spectrum `cl_ee` as its C_ell (no tracers)."""
 
-    nodes = np.geomspace(10, 5000, 64)
-    with pytest.raises(ValueError, match="must cover"):
-        interp_cl_log_ell(jnp.asarray(ELLS_LIN), jnp.asarray(nodes), cl_ee(nodes))
-    with pytest.raises(ValueError, match="strictly increasing"):
-        interp_cl_log_ell(
-            jnp.asarray(ELLS_LIN), jnp.asarray(nodes[::-1]), cl_ee(nodes[::-1])
-        )
+    def __init__(self):
+        self.requested_ells = []
+
+    def get_Cl(self, ells, nl, ks):
+        self.requested_ells.append(np.asarray(ells))
+        arr = jnp.zeros((2, 2, len(ells))).at[0, 0].set(cl_ee(np.asarray(ells)))
+        return {KEY: AngularPowerSpectrum(array=arr, ell=jnp.asarray(ells))}
+
+
+def test_get_cosebis_interpolation_options(cosebis_lin):
+    """`n_ell_interp` and `ells_interpolation` both compute the C_ell on the
+    nodes only; the same nodes give the same COSEBIs."""
+    w_ell = get_W_ell(THETA, N_MODES, ELLS_LIN, 4)
+    ns = jnp.arange(1, N_MODES + 1)
+    nodes = np.geomspace(ELLS_LIN[0], ELLS_LIN[-1], 64)
+    nodes[0], nodes[-1] = ELLS_LIN[0], ELLS_LIN[-1]
+
+    def cosebis(**kwargs):
+        two_point = _ToyAngularTwoPoint()
+        out = two_point.get_cosebis(ELLS_LIN, 0, None, w_ell, ns, **kwargs)
+        return two_point.requested_ells, np.asarray(out[KEY].array[0, 0])
+
+    requested, from_count = cosebis(n_ell_interp=64)
+    np.testing.assert_array_equal(requested[0], nodes)
+    requested, from_nodes = cosebis(ells_interpolation=nodes)
+    np.testing.assert_array_equal(requested[0], nodes)
+    np.testing.assert_array_equal(from_count, from_nodes)
+    exact = np.asarray(cosebis_lin.array[0, 0])
+    np.testing.assert_allclose(from_nodes, exact, rtol=0, atol=1e-4 * abs(exact).max())
+
+    with pytest.raises(ValueError, match="not both"):
+        cosebis(n_ell_interp=64, ells_interpolation=nodes)
 
 
 def test_cosebis_from_cl_thetas_in_arcmin(cosebis_lin):

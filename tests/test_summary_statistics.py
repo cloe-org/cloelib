@@ -88,10 +88,15 @@ class _AnalyticTwoPoint:
 
 
 @pytest.mark.parametrize(
+    "interp_kwargs",
+    [{"n_ell_interp": 120}, {"ells_interpolation": onp.geomspace(2, 19999, 120)}],
+    ids=["n_ell_interp", "ells_interpolation"],
+)
+@pytest.mark.parametrize(
     "tracer_types",
     [("POS", "POS"), ("SHE", "POS"), ("SHE", "SHE")],
 )
-def test_wigner_xi_n_ell_interp(tracer_types):
+def test_wigner_xi_n_ell_interp(tracer_types, interp_kwargs):
     from cloelib.observables.photo import PositionsTracer, ShearTracer
 
     cls = {"POS": PositionsTracer, "SHE": ShearTracer}
@@ -99,24 +104,47 @@ def test_wigner_xi_n_ell_interp(tracer_types):
     ells = onp.arange(2, 20000)
     theta = onp.radians(onp.geomspace(5.0, 100.0, 10) / 60)
 
-    def xi(n_ell_interp):
+    def xi(**kwargs):
         acf = angular_correlation_function_wigner.AngularCorrelationFunctionWigner(
-            _AnalyticTwoPoint(tracer1, tracer2), ells, None, n_ell_interp=n_ell_interp
+            _AnalyticTwoPoint(tracer1, tracer2), ells, None, **kwargs
         )
         return acf.get_xi(theta)
 
-    xi_exact, xi_interp = xi(None), xi(120)
+    xi_exact, xi_interp = xi(), xi(**interp_kwargs)
     assert xi_exact.keys() == xi_interp.keys()
     for key in xi_exact:
         exact, interp = onp.asarray(xi_exact[key]), onp.asarray(xi_interp[key])
         onp.testing.assert_allclose(interp, exact, rtol=0, atol=1e-4 * abs(exact).max())
 
 
-def test_interp_cl_log_ell_reproduces_nodes():
-    nodes = onp.geomspace(2.0, 1e4, 50)
-    Cl_nodes = onp.stack([nodes**-1.0, -(nodes**-1.5)], axis=-1)  # signed spectrum
-    Cl = angular_correlation_function_wigner._interp_cl_log_ell(nodes, nodes, Cl_nodes)
-    onp.testing.assert_allclose(onp.asarray(Cl), Cl_nodes, rtol=1e-10)
+def test_wigner_cl_is_the_shared_interpolation():
+    """The 2PCF interpolates C_ell with the helper the COSEBIs use: same C_ell
+    for the same nodes, and `n_ell_interp` is the same as the equivalent
+    `ells_interpolation`."""
+    from cloelib.observables.photo import ShearTracer
+    from cloelib.utils.cl_interpolation import interp_cl_log_ell
+
+    tracer = ShearTracer.__new__(ShearTracer)
+    ells = onp.arange(2, 20000)
+    nodes = onp.geomspace(2, 19999, 64)
+    nodes[0], nodes[-1] = 2, 19999
+
+    def cl(**kwargs):
+        acf = angular_correlation_function_wigner.AngularCorrelationFunctionWigner(
+            _AnalyticTwoPoint(tracer, tracer), ells, None, **kwargs
+        )
+        return onp.asarray(acf._get_Cl())
+
+    two_point = _AnalyticTwoPoint(tracer, tracer)
+    two_point.get_Cl(nodes, 0, None)
+    # COSEBI layout: ell on the last axis
+    shared = interp_cl_log_ell(ells, nodes, onp.moveaxis(two_point.C_ell_calc, 0, -1))
+    from_nodes = cl(ells_interpolation=nodes)
+    onp.testing.assert_allclose(from_nodes, onp.moveaxis(shared, -1, 0), rtol=1e-12)
+    onp.testing.assert_array_equal(cl(n_ell_interp=64), from_nodes)
+
+    with pytest.raises(ValueError, match="not both"):
+        cl(n_ell_interp=64, ells_interpolation=nodes)
 
 
 def test_cosine_taper():

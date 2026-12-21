@@ -103,6 +103,8 @@ two_point = AngularTwoPoint(tracer1, tracer2)
 cosebis = two_point.get_cosebis(ells, nl, ks, w_ell, ns)
 ```
 
+For dense `ells`, pass `n_ell_interp` or `ells_interpolation` to compute $C_\ell$ at fewer multipoles and interpolate it onto `ells`, as for [`AngularCorrelationFunctionWigner`](#angularcorrelationfunctionwigner). In our tests 128 nodes are enough for `ells = np.arange(2, 60000)`; check the number of nodes for your own setup.
+
 !!! note
 Only `get_cosebis` is available as a class method. `get_cosebis_from_2pcf` is standalone only — use it directly when $\xi_\pm(\theta)$ are already available.
 
@@ -134,7 +136,7 @@ Protocol to set up how to compute real-space angular correlation functions $\xi(
 
 Alternative implementation using Wigner small-d matrices for computing real-space angular correlation functions $\xi(\theta)$ from harmonic angular power spectra.
 
-By default $C_\ell$ is computed at every multipole in `ells`. For dense multipole grids (e.g. `np.arange(2, 60000)`), pass `n_ell_interp` to compute $C_\ell$ only at that many log-spaced multipoles and interpolate (cubic spline of $\ell^2 C_\ell$ in $\log\ell$) onto `ells`:
+By default $C_\ell$ is computed at every multipole in `ells`. For dense multipole grids (e.g. `np.arange(2, 60000)`), pass `n_ell_interp` to compute $C_\ell$ only at that many log-spaced multipoles and interpolate (cubic spline of $\ell^2 C_\ell$ in $\log\ell$) onto `ells`, or `ells_interpolation` to choose the multipoles yourself:
 
 ```python
 acf = AngularCorrelationFunctionWigner(two_point, ells, ks, n_ell_interp=120)

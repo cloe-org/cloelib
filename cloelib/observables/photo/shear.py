@@ -266,18 +266,6 @@ class PBJTATTLoopComputer:
                 "cloelib[fastpt]`)."
             )
         self._fpt = fpt
-        # Python shows this once per process, not on every construction.
-        fastpt_version = getattr(fpt, "__version__", "unknown")
-        if fastpt_version != self._FASTPT_VERIFIED_VERSION:
-            warnings.warn(
-                f"fast-pt {fastpt_version} is installed, but the correction of "
-                "FAST-PT's P_0tE (the TATT+VS kernel tatt_0_tE) is only "
-                f"verified for fast-pt {self._FASTPT_VERIFIED_VERSION}. Run "
-                "tests/test_tatt.py::test_fastpt_P_0tE_normalisation before "
-                "using TATT+VS.",
-                UserWarning,
-                stacklevel=2,
-            )
         # FAST-PT's own P13 functions, used to correct its P_0tE (see
         # `_kernels_for`).
         self._p_ia_13f = P_IA_13F
@@ -398,6 +386,18 @@ class PBJTATTLoopComputer:
         ``matter_pk`` and ``zs`` because the cached kernel depends only on k,
         and returns shape ``(len(ks),)``.
         """
+        # Only the velocity-shear models use the corrected P_0tE kernel.
+        # Python shows this warning once per process, not on every call.
+        fastpt_version = getattr(self._fpt, "__version__", "unknown")
+        if name == "tatt_0_tE" and fastpt_version != self._FASTPT_VERIFIED_VERSION:
+            warnings.warn(
+                f"fast-pt {fastpt_version} is installed, but the correction of "
+                "FAST-PT's P_0tE in PBJTATTLoopComputer._kernels_for (the "
+                "velocity-shear kernel tatt_0_tE, used by TATT+VS) is only "
+                f"verified for fast-pt {self._FASTPT_VERIFIED_VERSION}.",
+                UserWarning,
+                stacklevel=2,
+            )
 
         def _compute(matter_pk, ks, zs):
             del matter_pk, zs  # pure k-kernel; z-dependence lives elsewhere

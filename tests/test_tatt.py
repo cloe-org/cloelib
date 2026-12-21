@@ -942,18 +942,25 @@ def test_fastpt_P_0tE_normalisation(linear_perturbations):
 def test_pbj_tatt_warns_for_unverified_fastpt_version(
     linear_perturbations, monkeypatch
 ):
-    """The P_0tE correction is only verified for fast-pt 4.1.1: no warning
-    there, a `UserWarning` for any other version."""
+    """The P_0tE correction is only verified for fast-pt 4.1.1: a `UserWarning`
+    when the velocity-shear kernel is requested with any other version, none
+    with 4.1.1 or for the plain TATT kernels."""
     import warnings
 
     import fastpt
 
+    computer = PBJTATTLoopComputer(linear_perturbations)
+
+    def unverified_warnings(name):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            computer.compute(name)
+        return [w for w in caught if "only verified" in str(w.message)]
+
     monkeypatch.setattr(fastpt, "__version__", "4.1.1")
-    with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
-        PBJTATTLoopComputer(linear_perturbations)
-    assert not [w for w in caught if "only verified" in str(w.message)]
+    assert not unverified_warnings("tatt_0_tE")
 
     monkeypatch.setattr(fastpt, "__version__", "4.2.0")
+    assert not unverified_warnings("tatt_A_0_0E")
     with pytest.warns(UserWarning, match="fast-pt 4.2.0 is installed"):
-        PBJTATTLoopComputer(linear_perturbations)
+        computer.compute("tatt_0_tE")

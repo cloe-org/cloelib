@@ -253,6 +253,29 @@ def test_ia_model_tatt_vs_sets_A_t(cosmo_setup):
     assert vs.A_t == 0.7
 
 
+def test_tatt_vs_d1_c2_scales_as_inverse_growth(cosmo_setup):
+    """TATT+VS-D1 is TATT+VS with C2 proportional to 1/D(z) instead of 1/D(z)**2."""
+    vs_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)
+    d1_tracer = _tatt_tracer(cosmo_setup, "TATT+VS-D1", AtIA=0.7)
+    vs, d1 = vs_tracer.ia, d1_tracer.ia
+    bank, _ = _stub_bank(cosmo_setup)
+    zs = bank.zs
+    growth = np.asarray(vs._D4(zs)) ** 0.25  # D(z)
+
+    assert d1.A_t == 0.7
+    requested = {r.name for r in d1.get_spectrum_requests()}
+    assert requested == set(_ALL_KERNELS + _VS_KERNELS)
+    np.testing.assert_allclose(
+        np.asarray(d1._C2(zs)), np.asarray(vs._C2(zs)) * growth, rtol=1e-12
+    )
+    for amplitude in ("_C1", "_C1delta", "_Ct"):
+        np.testing.assert_allclose(
+            np.asarray(getattr(d1, amplitude)(zs)),
+            np.asarray(getattr(vs, amplitude)(zs)),
+            rtol=1e-12,
+        )
+
+
 def test_tatt_vs_requirements(cosmo_setup):
     """TATT+VS adds all four velocity-shear kernels for II, only one for GI."""
     tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)

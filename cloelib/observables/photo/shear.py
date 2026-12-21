@@ -41,6 +41,8 @@ intrinsic-alignment options - lives in this one module:
   (Eqs. 2.46-2.48 of Bakx et al. 2023, arXiv:2303.15565), with amplitude
   `nuisance_params["AtIA"]`. Its four extra one-loop kernels come from
   `fastpt.FASTPT.IA_ct`.
+- `ia_model="TATT+VS-D1"`: TATT+VS with the `A2` term `C2` scaling as
+  `1/D(z)` instead of `1/D(z)**2`.
 - `TATTMContribution` (Herle et al. 2026, arXiv:2601.15851): ties TATT's
   C1/C2/C1delta amplitudes to per-tomographic-bin halo mass and
   red-galaxy fraction instead of `TATTContribution`'s single global
@@ -51,7 +53,7 @@ intrinsic-alignment options - lives in this one module:
   it needs no one-loop kernels.
 
 Pass `loop_computer=PBJTATTLoopComputer(perturbations)` directly to
-`ShearTracer(..., ia_model="TATT"` (or `"TATT+VS"`/`"TATT-M"`)
+`ShearTracer(..., ia_model="TATT"` (or `"TATT+VS"`/`"TATT+VS-D1"`/`"TATT-M"`)
 `, tatt_loop_computer=...)` - one constructor call, not build-then-replace
 `.ia`.
 
@@ -446,6 +448,11 @@ class TATTContribution(IntrinsicAlignmentContribution):
                        + C_t(z)**2 * D(z)**4 * P_tE_tE(k)
         P_deltaI(z,k) += C_t(z)*D(z)**4 * P_0_tE(k)
 
+    TATT+VS-D1 (`c2_growth_power=1`) is TATT+VS with the `A2` term scaling
+    as `1/D(z)` instead of `1/D(z)**2`; everything else is unchanged:
+
+        C2(z)         = 5*A2 * C_IA * Omega_m0 / D(z) * ((1+z)/(1+z0))**eta2
+
     `C_IA` bundles the paper's `C_bar_1 * rho_crit` product (the standard
     IA literature convention; `ShearTracer.get_window_IA`'s NLA
     implementation already uses one constant this way with the same
@@ -479,6 +486,8 @@ class TATTContribution(IntrinsicAlignmentContribution):
       A_t: velocity-shear amplitude, normalised like `A1` (so
         `C_t / C1 = A_t / A1`). `None` (default) leaves the term out (TATT);
         a value turns it on (TATT+VS) and adds the four `_VS_KERNELS`.
+      c2_growth_power: power of `D(z)` in the denominator of `C2`: 2
+        (default, TATT and TATT+VS) or 1 (TATT+VS-D1).
     """
 
     def __init__(
@@ -493,6 +502,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
         z0: float = 0.62,
         C_IA: float = 0.0134,
         A_t: Optional[float] = None,
+        c2_growth_power: int = 2,
     ) -> None:
         # weak: avoids a tracer <-> contribution reference cycle (gh-714)
         self._tracer: ShearTracer = weakref.proxy(tracer)
@@ -504,6 +514,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
         self.z0 = z0
         self.C_IA = C_IA
         self.A_t = A_t
+        self.c2_growth_power = c2_growth_power
         self._loop_computer = loop_computer
 
     def compute_kernel(self, z):
@@ -550,7 +561,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
             * self.A2
             * self.C_IA
             * omega_m0
-            / d**2
+            / d**self.c2_growth_power
             * ((1 + zs) / (1 + self.z0)) ** self.eta2
         )
 
@@ -1076,7 +1087,8 @@ class ShearTracer:
             `nuisance_params["A2IA"]`, `nuisance_params["bTA"]`, and optionally
             `nuisance_params["Eta2IA"]`/`["z0IA"]` (default 0.0/0.62).
             `"TATT+VS"` does the same and adds the velocity-shear term with
-            amplitude `nuisance_params["AtIA"]`.
+            amplitude `nuisance_params["AtIA"]`. `"TATT+VS-D1"` is `"TATT+VS"`
+            with the `A2` term scaling as `1/D(z)` instead of `1/D(z)**2`.
             `"TATT-M"` builds a `TATTMContribution` (Herle et al. 2026,
             arXiv:2601.15851 - per-bin IA amplitude tied to halo mass/red
             fraction) from `nuisance_params["alphaM"]`, `["betaM"]`,
@@ -1096,7 +1108,8 @@ class ShearTracer:
             Advanced use: pass a `Contribution` instance directly to use any
             other model.
           tatt_loop_computer: required when `ia_model` is `"TATT"`,
-            `"TATT+VS"`, or `"TATT-M"` (raises `ValueError` if omitted) - the
+            `"TATT+VS"`, `"TATT+VS-D1"`, or `"TATT-M"` (raises `ValueError`
+            if omitted) - the
             one-loop kernel backend (see `TATTContribution`'s docstring). Pass
             `PBJTATTLoopComputer(perturbations)` for real FAST-PT-computed
             kernels, or any other object with the same `.compute(name)`
@@ -1178,7 +1191,8 @@ class ShearTracer:
         `compute_kernel`, not exposed as a separate grid) - neither has
         any effective-Pk grid to return, with or without `bin_i`/`bin_j`.
 
-        For `ia_model="TATT"` or `"TATT+VS"` (bin-independent amplitude):
+        For `ia_model="TATT"`, `"TATT+VS"` or `"TATT+VS-D1"` (bin-independent
+        amplitude):
         `bin_i`/`bin_j` must be left `None` (raises otherwise - this model has
         one grid, shared by every bin pair, so naming a pair doesn't apply).
 
@@ -1212,7 +1226,7 @@ class ShearTracer:
             raise ValueError(
                 "get_ia_effective_spectra() needs an IA model that defines "
                 "an effective power spectrum (currently ia_model='TATT', "
-                "'TATT+VS', or 'TATT-M'); this tracer's ia is "
+                "'TATT+VS', 'TATT+VS-D1', or 'TATT-M'); this tracer's ia is "
                 f"{ia_name!r}, which has "
                 "none - either no IA contribution at all, or NLA/NLA-M "
                 "(amplitude applied directly inside compute_kernel, not "
@@ -1269,20 +1283,23 @@ class ShearTracer:
         """Resolve the `ia_model` constructor argument into a Contribution.
 
         `None` (default) means no intrinsic-alignment contribution at all;
-        `"NLA"` builds `NLAContribution`; `"TATT"` and `"TATT+VS"` build a
+        `"NLA"` builds `NLAContribution`; `"TATT"`, `"TATT+VS"` and
+        `"TATT+VS-D1"` build a
         `TATTContribution`, which requires `tatt_loop_computer`
         (no illustrative default - see `TATTContribution`'s docstring);
         `"TATT-M"` builds a `TATTMContribution` (also requires
         `tatt_loop_computer`); `"NLA-M"` builds an `NLAMContribution`
         (no `tatt_loop_computer`); anything else must already be a
         `Contribution` instance, used as-is. `tatt_loop_computer` is only
-        meaningful for `"TATT"`, `"TATT+VS"`, and `"TATT-M"`.
+        meaningful for `"TATT"`, `"TATT+VS"`, `"TATT+VS-D1"`, and `"TATT-M"`.
         """
-        tatt_models = ("TATT", "TATT+VS")
+        vs_models = ("TATT+VS", "TATT+VS-D1")
+        tatt_models = ("TATT", *vs_models)
         if ia_model not in (*tatt_models, "TATT-M") and tatt_loop_computer is not None:
             raise ValueError(
                 "tatt_loop_computer is only used when ia_model is 'TATT', "
-                f"'TATT+VS', or 'TATT-M' (got ia_model={ia_model!r})."
+                "'TATT+VS', 'TATT+VS-D1', or 'TATT-M' "
+                f"(got ia_model={ia_model!r})."
             )
         if ia_model is None:
             return None
@@ -1314,7 +1331,8 @@ class ShearTracer:
                 eta2=nuisance_params.get("Eta2IA", 0.0),
                 z0=nuisance_params.get("z0IA", 0.62),
                 C_IA=nuisance_params.get("CIA", 0.0134),
-                A_t=nuisance_params["AtIA"] if ia_model == "TATT+VS" else None,
+                A_t=nuisance_params["AtIA"] if ia_model in vs_models else None,
+                c2_growth_power=1 if ia_model == "TATT+VS-D1" else 2,
             )
         if ia_model == "TATT-M":
             if tatt_loop_computer is None:
@@ -1338,7 +1356,8 @@ class ShearTracer:
         if isinstance(ia_model, str):
             raise ValueError(
                 f"Unknown ia_model {ia_model!r}: expected 'NLA', 'NLA-M', "
-                "'TATT', 'TATT+VS', 'TATT-M', or a Contribution instance."
+                "'TATT', 'TATT+VS', 'TATT+VS-D1', 'TATT-M', or a Contribution "
+                "instance."
             )
         return ia_model
 

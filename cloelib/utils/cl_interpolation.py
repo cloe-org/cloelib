@@ -89,10 +89,10 @@ def _interp_l2cl_log_ell(ells, ell_nodes, cl_nodes, axis):
     shape[axis] = -1
     x = jnp.log(ell_nodes)
     l2_cl_nodes = cl_nodes * jnp.reshape(ell_nodes, shape) ** 2
-    # interp1d does not accept bc_type, so the not-a-knot ends are set through
-    # the node derivatives. They are interpax's default for "cubic2", but are
-    # set explicitly in case that default changes.
+    # Not-a-knot ends: interpax's default (its docstring says natural), set
+    # explicitly in case it changes; interp1d does not accept bc_type.
     fx = interpax.approx_df(x, l2_cl_nodes, "cubic2", axis, bc_type="not-a-knot")
+    # extrap only covers the rounding margin _check_ell_coverage allows at the ends.
     l2_cl = interpax.interp1d(
         jnp.log(ells), x, l2_cl_nodes, method="cubic2", axis=axis, extrap=True, fx=fx
     )

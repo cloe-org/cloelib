@@ -91,7 +91,8 @@ EMULATORS = ("EE2", "EE3")
 DEFAULT_EMULATOR = "EE2"  # EE3 once euclidemulator3 is on PyPI
 #: Default largest spacing in ln(1 + z) between the redshifts at which the spectra
 #: and boosts are emulated (then interpolated with a cubic spline in z):
-#: equivalent to 40 redshifts over 0 <= z <= 3.
+#: equivalent to 40 redshifts over 0 <= z <= 3. Accurate to ~2e-5 compared to
+#: direct evaluations of 200 redshifts. See docs/code_structure/perturbations.md.
 DEFAULT_DELTA_LN_Z = 0.036
 #: Most redshifts euclidemu2 accepts in one call (it fails above 101).
 EE2_MAX_Z_PER_CALL = 100
@@ -243,22 +244,47 @@ def _z_nodes(
     if z.size <= n_nodes:
         return z
     nodes = np.expm1(np.linspace(np.log1p(z[0]), np.log1p(z[-1]), n_nodes))
-    # Exact endpoints: expm1(log1p(z)) can miss z by one ulp, and a requested
-    # redshift a hair above the last node would then be appended to the table
-    # by the extrapolation, i.e. two almost coincident knots of the cubic spline.
+    # Preserve the exact redshift endpoints to avoid round-off errors in
+    # expm1(log1p(z)), which could introduce nearly coincident spline knots
+    # during extrapolation.
     nodes[0], nodes[-1] = z[0], z[-1]
     return nodes
 
 
-def _spline_z_logk(
-    z, k, values, cubic_k: bool = False
-) -> interpolate.RectBivariateSpline:
-    """Interpolator of ``ln(values)``: cubic in z (linear with fewer than 4
-    redshifts); in ``ln k`` linear, or cubic if ``cubic_k`` (for tables that carry
-    the baryon acoustic oscillations, which straight segments would cut)."""
-    return interpolate.RectBivariateSpline(
-        z, np.log(k), np.log(values), kx=min(3, len(z) - 1), ky=3 if cubic_k else 1
-    )
+def _spline_z_lnk(
+    z, k, values, log: bool = True, cubic_z: bool = True, cubic_k: bool = False
+):
+    """Interpolator ``f(zs, ln_ks) -> (len(zs), len(ln_ks))`` of a table ``values``
+    (n_z, n_k) given on (z, k): of ``ln(values)`` if ``log`` (the caller takes the
+    exponential), of ``values`` otherwise.
+
+    In z: cubic with 4 or more redshifts if ``cubic_z`` (quadratic with 3, linear
+    with 2), else linear. A single redshift admits no spline in z: the table is
+    then interpolated in ln k only, and the interpolator is defined at that
+    redshift only (a ``ValueError`` elsewhere). In ``ln k``: linear, or cubic if
+    ``cubic_k`` (for tables that carry the baryon acoustic oscillations, which
+    straight segments would cut).
+    """
+    z = np.atleast_1d(z)
+    lnk = np.log(k)
+    table = np.atleast_2d(np.log(values) if log else values)
+    ky = 3 if cubic_k else 1
+    if z.size > 1:
+        kx = min(3 if cubic_z else 1, z.size - 1)
+        return interpolate.RectBivariateSpline(z, lnk, table, kx=kx, ky=ky)
+    z0 = float(z[0])
+    row = interpolate.make_interp_spline(lnk, table[0], k=ky)
+
+    def at_z0(zs, ln_ks) -> np.ndarray:
+        zs = np.atleast_1d(zs)
+        if not np.allclose(zs, z0, rtol=0.0, atol=1e-10):
+            raise ValueError(
+                f"Built for the single redshift z = {z0:g}, not evaluable at "
+                f"z = {zs}: give at least two redshifts to interpolate in z."
+            )
+        return np.tile(row(np.atleast_1d(ln_ks)), (zs.size, 1))
+
+    return at_z0
 
 
 def _ee3_fine_k(emu, per_decade: int = EE3_BOOST_K_PER_DECADE) -> np.ndarray:
@@ -301,13 +327,11 @@ def _boost_interpolator(
     """Extend a boost tabulated on (z_nodes, k [1/Mpc]) and return
     ``(z_out, interpolator)``: of ln B, cubic in z, if ``log``; of B, linear in z
     and ln k, if not (the original EuclidEmulator2 scheme). With ``log``, linear in
-    ln k, or cubic if ``cubic_k``."""
+    ln k, or cubic if ``cubic_k``. A single redshift: see `_spline_z_lnk`."""
     k_out, z_out, table_out = _extend(k_1mpc, z_nodes, table, redshifts, ns)
     if log:
-        return z_out, _spline_z_logk(z_out, k_out, table_out, cubic_k)
-    return z_out, interpolate.RectBivariateSpline(
-        z_out, np.log(k_out), table_out, kx=1, ky=1
-    )
+        return z_out, _spline_z_lnk(z_out, k_out, table_out, cubic_k=cubic_k)
+    return z_out, _spline_z_lnk(z_out, k_out, table_out, log=False, cubic_z=False)
 
 
 def _interp_loglog_rows(x_src, rows, x_dst) -> np.ndarray:
@@ -437,8 +461,9 @@ class EENonLinearPerturbations(_BoostedPerturbations):
                 redshifts at which the boost is emulated (one call; uniform in
                 ln(1 + z) over the requested range, at least 4 of them), with cubic
                 interpolation in z in between. None or 0: every requested
-                redshift. Default ``DEFAULT_DELTA_LN_Z`` = 0.036 (see the module
-                notes on accuracy).
+                redshift. Default ``DEFAULT_DELTA_LN_Z`` = 0.036. Accuracy and cost
+                against the spacing: the EuclidEmulator section of
+                ``docs/code_structure/perturbations.md``.
         """
         if emulator not in EMULATORS:
             raise ValueError(f"emulator must be one of {EMULATORS}, not {emulator!r}.")
@@ -462,8 +487,9 @@ class EENonLinearPerturbations(_BoostedPerturbations):
                 raise ValueError("EE2 out of range.")
         if not delta_ln_z:
             # Every requested redshift, interpolated linearly in z (the original
-            # EuclidEmulator2 scheme, kept so results do not change).
-            z_emu = redshifts[redshifts <= ee2.z_max]
+            # EuclidEmulator2 scheme, kept so results do not change); a ValueError
+            # if none is inside the emulated range.
+            z_emu = _emulated_redshifts(redshifts, ee2.z_max)
         else:
             z_emu = _z_nodes(redshifts, ee2.z_max, delta_ln_z)
         # In chunks: euclidemu2 fails above 101 redshifts per call; each redshift
@@ -611,8 +637,10 @@ class EE3LinearPerturbations:
                 redshifts at which the spectra are emulated (uniform in ln(1 + z)
                 over the requested range, at least 4 of them), with cubic
                 interpolation in z in between. None or 0: every requested
-                redshift. Default ``DEFAULT_DELTA_LN_Z``. The growth factors are
-                always emulated directly at the redshifts they are asked for.
+                redshift. Default ``DEFAULT_DELTA_LN_Z``; accuracy: the EuclidEmulator
+                section of ``docs/code_structure/perturbations.md``. The growth
+                factors are always emulated directly at the redshifts they are asked
+                for.
         """
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         self.emu = _ee3()
@@ -649,8 +677,8 @@ class EE3LinearPerturbations:
         # ln P: cubic in ln k, as euclidemulator3 itself interpolates its linear
         # spectrum (since v0.5.3; linear in ln k would cut the BAO by ~0.1 %), and
         # cubic in z between the emulated redshifts.
-        self._lnPk_interp = _spline_z_logk(self.z, self.k, Pk_out, cubic_k=True)
-        self._lnPk_cb_interp = _spline_z_logk(self.z, self.k, Pk_cb_out, cubic_k=True)
+        self._lnPk_interp = _spline_z_lnk(self.z, self.k, Pk_out, cubic_k=True)
+        self._lnPk_cb_interp = _spline_z_lnk(self.z, self.k, Pk_cb_out, cubic_k=True)
 
     def Pk_interp(self, zs, ks) -> np.ndarray:
         """Interpolated total linear P(z, k), k in 1/Mpc, shape (nz, nk)."""
@@ -789,7 +817,8 @@ class EE3HMcodePerturbations(_BoostedPerturbations):
                 redshifts at which the boosts are emulated (one call; uniform in
                 ln(1 + z) over the requested range, at least 4 of them), with cubic
                 interpolation in z in between. None or 0: every requested
-                redshift. Default ``DEFAULT_DELTA_LN_Z``.
+                redshift. Default ``DEFAULT_DELTA_LN_Z``; accuracy: the EuclidEmulator
+                section of ``docs/code_structure/perturbations.md``.
         """
         super().__init__(background, linearperturbations)
         emu = _ee3()

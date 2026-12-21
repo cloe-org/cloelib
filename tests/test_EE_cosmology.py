@@ -24,6 +24,10 @@ requires_ee2 = pytest.mark.skipif(
     reason="euclidemu2 or camb not installed",
 )
 
+# Expected default spacing of the emulated redshifts. The tests
+# check `DEFAULT_DELTA_LN_Z` against it.
+EXPECTED_DEFAULT_DELTA_LN_Z = 0.036
+
 H0 = 67.7
 h = H0 / 100.0
 ZS = np.linspace(0.0, 3.0, 60)
@@ -37,11 +41,12 @@ def _nodes(n):
 
 
 # The redshifts the spectra are emulated at by default over ZS, at most
-# DEFAULT_DELTA_LN_Z = 0.036 apart in ln(1 + z) (ln 4 over 0 <= z <= 3): 40, for
+# EXPECTED_DEFAULT_DELTA_LN_Z apart in ln(1 + z) (ln 4 over 0 <= z <= 3): 40, for
 # both emulators. ZN: the 20 at a spacing of 0.073.
+N_DEFAULT = int(np.ceil(np.log(4.0) / EXPECTED_DEFAULT_DELTA_LN_Z - 1e-9)) + 1
 ZN = _nodes(20)
-ZN3 = _nodes(40)
-ZQ = ZN3[[0, 13, 26, 39]]  # emulated, so no z interpolation
+ZN3 = _nodes(N_DEFAULT)
+ZQ = ZN3[[0, 13, 26, N_DEFAULT - 1]]  # emulated, so no z interpolation
 
 
 def _inner(k_h):
@@ -263,7 +268,8 @@ def test_growth_beyond_emulator_range():
 @requires_ee3
 def test_boost_on_redshift_nodes(ee3):
     """By default the boost is emulated in one call at redshifts uniform in
-    ln(1 + z) over the requested range, 0.036 apart at most (40 over ZS): exact
+    ln(1 + z) over the requested range, EXPECTED_DEFAULT_DELTA_LN_Z apart at most
+    (40 over ZS): exact
     there against emu.sim.lin_boost."""
     from cloelib.cosmology.EE_cosmology import _ee3
 
@@ -285,7 +291,7 @@ def test_boost_on_redshift_nodes(ee3):
 @pytest.mark.parametrize("mnu", [0.0, 0.12])
 def test_redshift_nodes_accuracy(mnu):
     """Cubic interpolation in z between the redshifts emulated by default
-    (0.036 apart in ln(1 + z)) reproduces the emulation at every requested
+    (EXPECTED_DEFAULT_DELTA_LN_Z apart in ln(1 + z)) reproduces the emulation at every requested
     redshift (delta_ln_z=None) to 5e-5 over 0 <= z <= 3 (~2e-5 measured)."""
     from cloelib.cosmology.EE_cosmology import (
         EE3HMcodePerturbations,
@@ -296,16 +302,23 @@ def test_redshift_nodes_accuracy(mnu):
     zs = np.linspace(0.0, 3.0, 120)
     ks = np.logspace(-3, 1, 60)
     spectra = {}
-    for delta in (None, 0.036):
+    for delta in (None, EXPECTED_DEFAULT_DELTA_LN_Z):
         lin = EE3LinearPerturbations(background, zs, delta_ln_z=delta)
         nonlin = _ee3_nonlinear(background, lin, zs, delta_ln_z=delta)
         hmcode = EE3HMcodePerturbations(background, lin, zs, delta_ln_z=delta)
         spectra[delta] = [
             obj.matter_power_spectrum(zs, ks) for obj in (lin, nonlin, hmcode)
         ] + [lin.matter_power_spectrum_cb(zs, ks), lin.growth_rate(zs, ks)]
-    assert nonlin.z.size == 40
-    for nodes, every in zip(spectra[0.036], spectra[None]):
+    assert nonlin.z.size == N_DEFAULT
+    for nodes, every in zip(spectra[EXPECTED_DEFAULT_DELTA_LN_Z], spectra[None]):
         np.testing.assert_allclose(nodes, every, rtol=5e-5)
+
+
+def test_default_spacing_constant():
+    """The module's default spacing is the expected one (no emulator needed)."""
+    from cloelib.cosmology.EE_cosmology import DEFAULT_DELTA_LN_Z
+
+    assert DEFAULT_DELTA_LN_Z == EXPECTED_DEFAULT_DELTA_LN_Z
 
 
 def test_redshift_nodes_spacing():
@@ -315,7 +328,8 @@ def test_redshift_nodes_spacing():
     or when there are no more of them."""
     from cloelib.cosmology.EE_cosmology import _z_nodes
 
-    for lo, hi, delta in ((0.0, 3.0, 0.036), (0.0, 3.0, 0.073), (0.4, 6.0, 0.036)):
+    d0 = EXPECTED_DEFAULT_DELTA_LN_Z
+    for lo, hi, delta in ((0.0, 3.0, d0), (0.0, 3.0, 0.073), (0.4, 6.0, d0)):
         zs = np.linspace(lo, hi, 500)
         z = _z_nodes(zs, 6.0, delta)
         steps = np.diff(np.log1p(z))
@@ -324,12 +338,12 @@ def test_redshift_nodes_spacing():
         # at most delta apart, and one node fewer would be more than delta apart
         assert steps[0] <= delta < steps[0] * (z.size - 1) / (z.size - 2)
     assert _z_nodes(np.linspace(0.0, 3.0, 500), 6.0, 0.073).size == 20
-    assert _z_nodes(np.linspace(0.0, 3.0, 500), 6.0, 0.036).size == 40
+    assert _z_nodes(np.linspace(0.0, 3.0, 500), 6.0, d0).size == N_DEFAULT == 40
     zs = np.linspace(0.0, 9.0, 500)  # only those inside [0, z_max] are spanned
-    assert _z_nodes(zs, 6.0, 0.036)[-1] == zs[zs <= 6.0][-1]
-    assert _z_nodes([1.0, 1.01, 1.02, 1.03, 1.04], 6.0, 0.036).size == 4
+    assert _z_nodes(zs, 6.0, d0)[-1] == zs[zs <= 6.0][-1]
+    assert _z_nodes([1.0, 1.01, 1.02, 1.03, 1.04], 6.0, d0).size == 4
     few = np.array([0.0, 0.5, 1.0])
-    np.testing.assert_array_equal(_z_nodes(few, 6.0, 0.036), few)
+    np.testing.assert_array_equal(_z_nodes(few, 6.0, d0), few)
     np.testing.assert_array_equal(_z_nodes(ZS, 6.0, 0.0), ZS)
     np.testing.assert_array_equal(_z_nodes(ZS, 6.0, None), ZS)
     with pytest.raises(ValueError, match="delta_ln_z"):
@@ -355,7 +369,7 @@ def test_delta_ln_z_option():
     default = _ee3_nonlinear(background, lin, ZS)
     hmcode = EE3HMcodePerturbations(background, lin, ZS)
     for obj in (default, hmcode, EE3LinearPerturbations(background, ZS)):
-        assert obj.delta_ln_z == DEFAULT_DELTA_LN_Z == 0.036
+        assert obj.delta_ln_z == DEFAULT_DELTA_LN_Z == EXPECTED_DEFAULT_DELTA_LN_Z
     np.testing.assert_array_equal(default.z, ZN3)
     coarse = _ee3_nonlinear(background, lin, ZS, delta_ln_z=0.073)
     np.testing.assert_array_equal(coarse.z, ZN)
@@ -413,14 +427,11 @@ def test_hmcode_on_other_linear_backend():
     np.testing.assert_allclose(hmcode.nonlinear_boost(ZQ, [1e-3]), 1.0, atol=2e-3)
 
 
-@requires_ee3
-def test_out_of_box_raises():
+def _background_with(**changes):
+    """The fiducial background with some parameters changed (CAMB accepts them)."""
     from cloelib.cosmology.camb_cosmology import CAMBBackground
-    from cloelib.cosmology.EE_cosmology import (
-        EE3LinearPerturbations,
-    )
 
-    bad = CAMBBackground(
+    pars = dict(
         H0=H0,
         Omega_b0=0.022 / h**2,
         Omega_cdm0=0.12 / h**2,
@@ -428,14 +439,62 @@ def test_out_of_box_raises():
         As=2e-9,
         ns=0.96,
         mnu=0.0,
-        w0=-2.5,  # outside the EE3 l-space box (-2 <= w0 <= 0)
+        w0=-1.0,
         wa=0.0,
         gamma_MG=0.0,
         N_mnu=0,
     )
-    with pytest.raises(ValueError):
-        lin = EE3LinearPerturbations(bad, ZS)
+    pars.update(changes)
+    return CAMBBackground(**pars)
+
+
+# Cosmologies outside the EuclidEmulator3 prior. The nonlinear boost and the
+# internal linear and HMcode emulators share it: euclidemulator3 checks every call
+# against one box (`PARAM_LIMITS`) plus w0 + wa <= 0 (`theory.prior_violations`);
+# only their redshift ranges differ (z <= 6 for the boost, z <= 9 for the others).
+OUT_OF_PRIOR = {
+    "Omega_b": dict(Omega_b0=0.08),  # outside 0.03 <= Omega_b <= 0.07
+    "w0": dict(w0=-2.5),  # outside -2 <= w0 <= 0
+    "h": dict(H0=95.0),  # outside 0.5 <= h <= 0.9
+    "mnu": dict(mnu=0.7, N_mnu=1),  # outside 0 <= sum m_nu <= 0.6 eV
+}
+# (w0 + wa > 0 is refused by CAMB's background already, before any emulator.)
+
+
+@requires_ee3
+@pytest.mark.parametrize("change", OUT_OF_PRIOR.values(), ids=OUT_OF_PRIOR.keys())
+def test_out_of_prior_raises_linear(change):
+    """The internal EE3 linear emulator rejects a cosmology outside the prior."""
+    from cloelib.cosmology.EE_cosmology import EE3LinearPerturbations
+
+    with pytest.raises(ValueError, match="EuclidEmulator3"):
+        EE3LinearPerturbations(_background_with(**change), ZS)
+
+
+@requires_ee3
+@pytest.mark.parametrize("change", OUT_OF_PRIOR.values(), ids=OUT_OF_PRIOR.keys())
+def test_out_of_prior_raises_nonlinear(change):
+    """The EE3 nonlinear boost rejects a cosmology outside the prior by itself,
+    on a linear backend (CAMB) that accepts it."""
+    from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
+
+    bad = _background_with(**change)
+    lin = CAMBLinearPerturbations(bad, ZS)  # no error from the linear side
+    with pytest.raises(ValueError, match="EuclidEmulator3"):
         _ee3_nonlinear(bad, lin, ZS)
+
+
+@requires_ee3
+@pytest.mark.parametrize("change", OUT_OF_PRIOR.values(), ids=OUT_OF_PRIOR.keys())
+def test_out_of_prior_raises_hmcode(change):
+    """The internal EE3 HMcode emulator rejects a cosmology outside the prior by
+    itself, on a linear backend (CAMB) that accepts it."""
+    from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
+    from cloelib.cosmology.EE_cosmology import EE3HMcodePerturbations
+
+    bad = _background_with(**change)
+    with pytest.raises(ValueError, match="EuclidEmulator3"):
+        EE3HMcodePerturbations(bad, CAMBLinearPerturbations(bad, ZS), ZS)
 
 
 @requires_ee3
@@ -451,10 +510,10 @@ def test_boost_error(ee3):
 
 
 @requires_ee2
-def test_defaults_are_ee2_and_20_redshifts():
+def test_defaults_are_ee2_and_default_spacing():
     """EENonLinearPerturbations defaults to EE2 (EE3 once euclidemulator3 is on
-    PyPI), emulated at redshifts 0.036 apart in ln(1 + z) (40 over 0 <= z <= 3),
-    the same spacing as EE3."""
+    PyPI), emulated at redshifts EXPECTED_DEFAULT_DELTA_LN_Z apart in ln(1 + z)
+    (40 over 0 <= z <= 3), the same spacing as EE3."""
     from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
     from cloelib.cosmology.cosmology import CB_CROSS_LINEAR_NU
     from cloelib.cosmology.EE_cosmology import EENonLinearPerturbations
@@ -464,7 +523,7 @@ def test_defaults_are_ee2_and_20_redshifts():
     nonlin = EENonLinearPerturbations(background, lin, ZS)
     assert nonlin.emulator == "EE2"
     assert nonlin.cb_cross_prescription == CB_CROSS_LINEAR_NU
-    assert nonlin.delta_ln_z == 0.036
+    assert nonlin.delta_ln_z == EXPECTED_DEFAULT_DELTA_LN_Z
     np.testing.assert_array_equal(nonlin.z, ZN3)
 
 
@@ -546,7 +605,7 @@ def test_ee2_redshift_nodes():
     power-law slope comes from the last, noisy, emulated points, at either
     sampling."""
     background, lin, every = _ee2_setup(0.12)
-    _, _, nodes = _ee2_setup(0.12, delta_ln_z=0.036)
+    _, _, nodes = _ee2_setup(0.12, delta_ln_z=EXPECTED_DEFAULT_DELTA_LN_Z)
     np.testing.assert_array_equal(nodes.z, ZN3)
     ks = np.logspace(-3, np.log10(9.0 * background.h), 30)  # k_max = 9.41 h/Mpc
     np.testing.assert_allclose(
@@ -681,3 +740,78 @@ def test_ee3_boost_k_table(per_decade):
     assert np.isin(k_model, k).all()
     assert k[0] == k_model[0] and k[-1] == k_model[-1]
     assert k.size >= per_decade * np.log10(k_model[-1] / k_model[0])
+
+
+# --- Edge cases of the requested redshifts --------------------------------------------------
+
+
+def _single_redshift_cases():
+    """(label, emulator package, builder(background, zs, delta) -> perturbations)."""
+
+    def ee2(bg, zs, d):
+        from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
+        from cloelib.cosmology.EE_cosmology import EENonLinearPerturbations
+
+        lin = CAMBLinearPerturbations(bg, zs)
+        return EENonLinearPerturbations(bg, lin, zs, emulator="EE2", delta_ln_z=d)
+
+    def ee3(bg, zs, d):
+        from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
+
+        return _ee3_nonlinear(bg, CAMBLinearPerturbations(bg, zs), zs, delta_ln_z=d)
+
+    def ee3_linear(bg, zs, d):
+        from cloelib.cosmology.EE_cosmology import EE3LinearPerturbations
+
+        return EE3LinearPerturbations(bg, zs, delta_ln_z=d)
+
+    def ee3_hmcode(bg, zs, d):
+        from cloelib.cosmology.EE_cosmology import (
+            EE3HMcodePerturbations,
+            EE3LinearPerturbations,
+        )
+
+        lin = EE3LinearPerturbations(bg, zs, delta_ln_z=d)
+        return EE3HMcodePerturbations(bg, lin, zs, delta_ln_z=d)
+
+    return [
+        pytest.param(ee2, marks=requires_ee2, id="EE2"),
+        pytest.param(ee3, marks=requires_ee3, id="EE3"),
+        pytest.param(ee3_linear, marks=requires_ee3, id="EE3-linear"),
+        pytest.param(ee3_hmcode, marks=requires_ee3, id="EE3-HMcode"),
+    ]
+
+
+@pytest.mark.parametrize("build", _single_redshift_cases())
+@pytest.mark.parametrize("delta", [None, EXPECTED_DEFAULT_DELTA_LN_Z])
+@pytest.mark.parametrize("z0", [0.0, 1.3])
+def test_single_redshift(build, delta, z0):
+    """One requested redshift: no interpolation in z, the spectra at that redshift
+    equal those of a table with a second redshift (where z0 is a node), and
+    asking for another redshift is a clear ValueError."""
+    background = _background(0.06)
+    ks = np.logspace(-3, 0.5, 25)
+    one = build(background, np.array([z0]), delta)
+    two = build(background, np.array([z0, z0 + 0.5]), delta)
+    np.testing.assert_allclose(
+        one.matter_power_spectrum([z0], ks),
+        two.matter_power_spectrum([z0], ks),
+        rtol=1e-6,
+    )
+    np.testing.assert_allclose(
+        one.matter_power_spectrum_cb([z0], ks),
+        two.matter_power_spectrum_cb([z0], ks),
+        rtol=1e-6,
+    )
+    with pytest.raises(ValueError, match="single redshift"):
+        one.matter_power_spectrum([z0 + 0.2], ks)
+
+
+@requires_ee2
+@pytest.mark.parametrize("delta", [None, EXPECTED_DEFAULT_DELTA_LN_Z])
+def test_ee2_no_redshift_in_range_raises(delta):
+    """EE2 with every requested redshift above its range (z <= 10): a clear
+    ValueError, also when every redshift is to be emulated (delta_ln_z=None)."""
+    zs = np.array([11.0, 12.0, 15.0])
+    with pytest.raises(ValueError, match="No redshift inside the emulated range"):
+        _ee2_setup(0.0, zs, delta_ln_z=delta)

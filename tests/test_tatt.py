@@ -912,7 +912,7 @@ def test_fastpt_P_0tE_normalisation(linear_perturbations):
     that assumption: the P22 it implies must equal 2*(P_F2G2 - P_F2F2) from
     FAST-PT's own t_ij tables, which its `P_tEtE` is built from.
 
-    The 2*P13 is a known FAST-PT <= 4.1.1 bug (see the comment in
+    The 2*P13 is a known FAST-PT 4.1.1 bug (see the comment in
     `PBJTATTLoopComputer._kernels_for`). If this test fails after a
     FAST-PT upgrade, the upstream fix (P_0tE = 2*P22 + P13) has most likely
     landed: drop the P13 subtraction there and here, then bump the pin.
@@ -936,3 +936,24 @@ def test_fastpt_P_0tE_normalisation(linear_perturbations):
     np.testing.assert_allclose(
         p22[mid], expected[mid], rtol=0, atol=1e-3 * np.max(np.abs(expected[mid]))
     )
+
+
+@pytest.mark.skipif(not _FASTPT_INSTALLED, reason="fast-pt not installed")
+def test_pbj_tatt_warns_for_unverified_fastpt_version(
+    linear_perturbations, monkeypatch
+):
+    """The P_0tE correction is only verified for fast-pt 4.1.1: no warning
+    there, a `UserWarning` for any other version."""
+    import warnings
+
+    import fastpt
+
+    monkeypatch.setattr(fastpt, "__version__", "4.1.1")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        PBJTATTLoopComputer(linear_perturbations)
+    assert not [w for w in caught if "only verified" in str(w.message)]
+
+    monkeypatch.setattr(fastpt, "__version__", "4.2.0")
+    with pytest.warns(UserWarning, match="fast-pt 4.2.0 is installed"):
+        PBJTATTLoopComputer(linear_perturbations)

@@ -61,6 +61,7 @@ See `CONTRIBUTION_ARCHITECTURE.md` for the design this all
 follows.
 """
 
+import warnings
 import weakref
 from typing import Any, Callable, Dict, Optional, Protocol
 
@@ -248,6 +249,9 @@ class PBJTATTLoopComputer:
     #: Same C_window as production CLOE's `Misc.ia_tatt_terms` (tuned there
     #: to suppress FFTLog ringing).
     _C_WINDOW = 0.75
+    #: The only fast-pt version the P_0tE correction in `_kernels_for` is
+    #: verified for (also pinned in pyproject.toml).
+    _FASTPT_VERIFIED_VERSION = "4.1.1"
 
     def __init__(self, perturbations: Perturbations) -> None:
         try:
@@ -262,6 +266,18 @@ class PBJTATTLoopComputer:
                 "cloelib[fastpt]`)."
             )
         self._fpt = fpt
+        # Python shows this once per process, not on every construction.
+        fastpt_version = getattr(fpt, "__version__", "unknown")
+        if fastpt_version != self._FASTPT_VERIFIED_VERSION:
+            warnings.warn(
+                f"fast-pt {fastpt_version} is installed, but the correction of "
+                "FAST-PT's P_0tE (the TATT+VS kernel tatt_0_tE) is only "
+                f"verified for fast-pt {self._FASTPT_VERIFIED_VERSION}. Run "
+                "tests/test_tatt.py::test_fastpt_P_0tE_normalisation before "
+                "using TATT+VS.",
+                UserWarning,
+                stacklevel=2,
+            )
         # FAST-PT's own P13 functions, used to correct its P_0tE (see
         # `_kernels_for`).
         self._p_ia_13f = P_IA_13F
@@ -344,7 +360,7 @@ class PBJTATTLoopComputer:
         # FAST-PT's P_0tE is 2 <delta t_E> in its (22) part but 4 <delta t_E>
         # in its (13) part, so rebuild <delta t_E> = P22 + P13 / 2, where
         # P22 = P_22G - P_22F and P13 = P_13G - P_13F. The doubled (13) part is
-        # a known bug in fast-pt <= 4.1.1 (pinned in pyproject.toml); once the
+        # a known bug in fast-pt 4.1.1 (pinned in pyproject.toml); once the
         # fix is released, use `0.5 * p0te` instead.
         p13 = self._p_ia_13g(k_win, p_lin_z0) - self._p_ia_13f(k_win, p_lin_z0)
 
@@ -359,7 +375,7 @@ class PBJTATTLoopComputer:
             "tatt_B_0_E2": b0e2,
             "tatt_D_0E_E2": d0ee2,
             "tatt_D_0B_B2": d0bb2,
-            "tatt_0_tE": 0.5 * (p0te - p13),
+            "tatt_0_tE": 0.5 * (p0te - p13),  # fast-pt 4.1.1 bug, see above
             "tatt_0E_tE": p0ete,
             "tatt_E2_tE": pe2te,
             "tatt_tE_tE": ptete,

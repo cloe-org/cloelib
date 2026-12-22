@@ -54,9 +54,9 @@ intrinsic-alignment options - lives in this one module:
   it needs no one-loop kernels.
 
 Pass `loop_computer=PBJTATTLoopComputer(perturbations)` directly to
-`ShearTracer(..., ia_model="TATT"` (or `"TATT+VS"`/`"TATT+VS-D1"`/`"TATT-M"`)
-`, tatt_loop_computer=...)` - one constructor call, not build-then-replace
-`.ia`.
+`ShearTracer(..., ia_model="TATT"` (or `"TATT+VS"`/`"TATT+VS-D1"`/
+`"TATT-M"`) `, tatt_loop_computer=...)` - one constructor call, not
+build-then-replace `.ia`.
 
 See `CONTRIBUTION_ARCHITECTURE.md` for the design this all
 follows.
@@ -195,12 +195,13 @@ class PBJTATTLoopComputer:
     Calls `fastpt.FASTPT.IA_ta`/`.IA_tt`/`.IA_mix` (and `.IA_ct` for
     TATT+VS) on the *linear* matter power spectrum at z=0, with the same
     extrapolation settings and `C_window` production CLOE uses (see module
-    docstring). The outputs are pure functions of k (no z-dependence - `TATTContribution`
-    supplies that separately via `D(z)**4` and its C1/C1delta/C2
-    amplitudes, exactly matching Eqs. 13-15's own separation of scales), so
-    they're computed once per k-grid, cached, and reused across the
-    named `SpectrumRequest`s (and across `get_Cl` calls, as long as the
-    k-grid doesn't change) instead of re-running FAST-PT per kernel name.
+    docstring). The outputs are pure functions of k (no z-dependence -
+    `TATTContribution` supplies that separately via `D(z)**4` and its
+    C1/C1delta/C2 amplitudes, exactly matching Eqs. 13-15's own separation
+    of scales), so they're computed once per k-grid, cached, and reused
+    across the named `SpectrumRequest`s (and across `get_Cl` calls, as long
+    as the k-grid doesn't change) instead of re-running FAST-PT per kernel
+    name.
 
     The `tatt_0_tE` kernel corrects a bug in fast-pt 4.1.1's `IA_ct` (see
     `_kernels_for`); with any other fast-pt version it raises a `UserWarning`.
@@ -1108,8 +1109,9 @@ class ShearTracer:
             `nuisance_params["Eta2IA"]`/`["z0IA"]` (default 0.0/0.62).
             `"TATT+VS"` does the same and adds the velocity-shear term with
             amplitude `nuisance_params["AtIA"]` and optionally redshift index
-            `nuisance_params["EtatIA"]` (default `EtaIA`). `"TATT+VS-D1"` is `"TATT+VS"`
-            with the `A2` term scaling as `1/D(z)` instead of `1/D(z)**2`.
+            `nuisance_params["EtatIA"]` (default `EtaIA`). `"TATT+VS-D1"` is
+            `"TATT+VS"` with the `A2` term scaling as `1/D(z)` instead of
+            `1/D(z)**2`.
             `"TATT-M"` builds a `TATTMContribution` (Herle et al. 2026,
             arXiv:2601.15851 - per-bin IA amplitude tied to halo mass/red
             fraction) from `nuisance_params["alphaM"]`, `["betaM"]`,
@@ -1130,8 +1132,8 @@ class ShearTracer:
             other model.
           tatt_loop_computer: required when `ia_model` is `"TATT"`,
             `"TATT+VS"`, `"TATT+VS-D1"`, or `"TATT-M"` (raises `ValueError`
-            if omitted) - the
-            one-loop kernel backend (see `TATTContribution`'s docstring). Pass
+            if omitted) - the one-loop kernel backend (see
+            `TATTContribution`'s docstring). Pass
             `PBJTATTLoopComputer(perturbations)` for real FAST-PT-computed
             kernels, or any other object with the same `.compute(name)`
             interface. Passing this with any other `ia_model` raises
@@ -1213,9 +1215,9 @@ class ShearTracer:
         any effective-Pk grid to return, with or without `bin_i`/`bin_j`.
 
         For `ia_model="TATT"`, `"TATT+VS"` or `"TATT+VS-D1"` (bin-independent
-        amplitude):
-        `bin_i`/`bin_j` must be left `None` (raises otherwise - this model has
-        one grid, shared by every bin pair, so naming a pair doesn't apply).
+        amplitude): `bin_i`/`bin_j` must be left `None` (raises otherwise -
+        this model has one grid, shared by every bin pair, so naming a pair
+        doesn't apply).
 
         For `ia_model="TATT-M"` (per-bin amplitude): `bin_i`/`bin_j`
         (1-indexed) are required (raises if either is omitted), since each
@@ -1248,10 +1250,9 @@ class ShearTracer:
                 "get_ia_effective_spectra() needs an IA model that defines "
                 "an effective power spectrum (currently ia_model='TATT', "
                 "'TATT+VS', 'TATT+VS-D1', or 'TATT-M'); this tracer's ia is "
-                f"{ia_name!r}, which has "
-                "none - either no IA contribution at all, or NLA/NLA-M "
-                "(amplitude applied directly inside compute_kernel, not "
-                "exposed as a separate grid)."
+                f"{ia_name!r}, which has none - either no IA contribution at "
+                "all, or NLA/NLA-M (amplitude applied directly inside "
+                "compute_kernel, not exposed as a separate grid)."
             )
 
         if per_bin:
@@ -1305,9 +1306,9 @@ class ShearTracer:
 
         `None` (default) means no intrinsic-alignment contribution at all;
         `"NLA"` builds `NLAContribution`; `"TATT"`, `"TATT+VS"` and
-        `"TATT+VS-D1"` build a
-        `TATTContribution`, which requires `tatt_loop_computer`
-        (no illustrative default - see `TATTContribution`'s docstring);
+        `"TATT+VS-D1"` build a `TATTContribution`, which requires
+        `tatt_loop_computer` (no illustrative default - see
+        `TATTContribution`'s docstring);
         `"TATT-M"` builds a `TATTMContribution` (also requires
         `tatt_loop_computer`); `"NLA-M"` builds an `NLAMContribution`
         (no `tatt_loop_computer`); anything else must already be a

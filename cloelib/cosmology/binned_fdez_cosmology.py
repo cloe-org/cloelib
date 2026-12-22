@@ -534,21 +534,26 @@ class DEBinnedDensityLinearPerturbations:
         """
         return self.dz_norm_dz0_interp(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """Calculate the growth rate f(z, k) for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Calculate the growth rate for given redshifts and wavenumbers.
 
         Parameters
         ----------
-        zs : array_like
-            Redshifts at which to calculate the growth rate.
-        ks : array_like
-            Wavenumbers at which to calculate the growth rate.
+        zs : array_like, optional
+            Redshifts, in increasing order. Defaults to `self.z`.
+        ks : array_like, optional
+            Wavenumbers in 1/Mpc. The growth rate does not depend on them,
+            so they only set the shape of the output.
 
         Returns
         -------
         np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+            The growth rate, with shape (nz,) if `ks` is None and (nz, nk)
+            otherwise.
         """
+        zs = self.z if zs is None else zs
+        if ks is None:
+            return self.fz_interp(zs, self.k[0])[:, 0]
         return self.fz_interp(zs, ks)
 
     def matter_power_spectrum(self, zs, ks) -> np.ndarray:
@@ -581,6 +586,22 @@ class DEBinnedDensityLinearPerturbations:
         """
         Dz_div_Dlcdmz0 = self.dz_norm_lcdm_interp(0.0, 0.01)
         return self.base.sigma8_0() * Dz_div_Dlcdmz0
+
+    def sigma12(self) -> np.ndarray:
+        r"""RMS linear matter fluctuation in spheres of radius R = 12 Mpc.
+
+        The spectrum is the binned-f_DE linear spectrum, ``P_LCDM(k, 0)`` times
+        ``[D_de(z) / D_LCDM(0)]^2``, on the same wavenumber grid as the LCDM
+        base. The result is aligned with ``self.z``.
+        """
+        R = 12.0
+        k = self.base.k
+        pk = np.asarray(self.matter_power_spectrum(self.z, k), dtype=float)
+        pk = np.reshape(pk, (np.size(self.z), np.size(k)))
+        x = k * R
+        window = 3.0 * (np.sin(x) - x * np.cos(x)) / x**3
+        variance = np.trapezoid(k**2 * pk * window**2, x=k, axis=-1) / (2.0 * np.pi**2)
+        return np.sqrt(variance)
 
 
 class DEBinnedDensityNonlinearPerturbations:
@@ -756,17 +777,13 @@ class DEBinnedDensityNonlinearPerturbations:
         """
         return self.de_lin.growth_factor(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """
-        Calculate the growth rate for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Growth rate of the linear perturbations, see their `growth_rate`.
 
-        Returns:
-        --------
-        np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+        Without `zs`, it is evaluated on `self.z`, the redshift grid of this
+        instance.
         """
-
-        return self.de_lin.growth_rate(zs, ks)
+        return self.de_lin.growth_rate(self.z if zs is None else zs, ks)
 
     def sigma8_0(self) -> float:
         """Retrieve sigma8 at z=0."""

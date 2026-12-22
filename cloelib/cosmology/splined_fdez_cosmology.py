@@ -7,13 +7,12 @@ from cloelib.cosmology.cosmology import (
     GriddedPerturbations,
     WithDarkEnergyGrowthSplines,
 )
-from cloelib.cosmology.theta_h0 import equivalent_wcdm_growth
+from cloelib.cosmology.theta_h0 import dimensionless_distance, equivalent_wcdm_growth
 from cloelib.cosmology.theta_h0 import theta_to_H0 as _theta_to_H0
 
 # General imports
 import numpy as np
 from typing import Optional
-from scipy.integrate import cumulative_trapezoid
 from scipy import interpolate
 import jax.numpy as jnp
 from scipy.interpolate import CubicSpline
@@ -256,6 +255,10 @@ class DESplinedDensityBackground:
             "Unsupported units for hubble_parameter. Choose '1/Mpc' or 'km/s/Mpc'."
         )
 
+    def _expansion(self, zs: np.ndarray) -> np.ndarray:
+        """E(z) = H(z)/H0."""
+        return self.hubble_parameter(zs) / self.H0
+
     def comoving_distance(self, zs: np.ndarray) -> np.ndarray:
         """
         Return the comoving distance as a function of redshift.
@@ -267,22 +270,13 @@ class DESplinedDensityBackground:
             np.ndarray: Comoving distance values.
         """
 
-        prepend_z0 = zs[0] != 0.0
-        zz_ = np.hstack(([0.0], zs)) if prepend_z0 else zs
-        DE_z_grid = get_de_density(
-            zz_, self.z_i, self.fde_i, w0_transition=self.w0_transition
-        )
-        E_z_grid = np.sqrt(
-            self.Omega_m0 * pow(1.0 + zz_, 3) + (1 - self.Omega_m0) * DE_z_grid
-        )
-        # Dimensionless integral of c/H0 / E(z); convert to Mpc
-        r_z_total = (
-            cumulative_trapezoid(1.0 / E_z_grid, zz_, initial=0.0)
+        zs = np.asarray(zs, dtype=float)
+        return (
+            dimensionless_distance(zs, self._expansion, self.z_i)
             * SPEED_OF_LIGHT
             / 1000
             / self.H0
         )
-        return r_z_total[1:] if prepend_z0 else r_z_total
 
     def transverse_comoving_distance(self, zs: np.ndarray) -> np.ndarray:
         """
@@ -467,21 +461,26 @@ class DESplinedDensityLinearPerturbations:
         """
         return self.dz_norm_dz0_interp(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """Calculate the growth rate f(z, k) for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Calculate the growth rate for given redshifts and wavenumbers.
 
         Parameters
         ----------
-        zs : array_like
-            Redshifts at which to calculate the growth rate.
-        ks : array_like
-            Wavenumbers at which to calculate the growth rate.
+        zs : array_like, optional
+            Redshifts, in increasing order. Defaults to `self.z`.
+        ks : array_like, optional
+            Wavenumbers in 1/Mpc. The growth rate does not depend on them,
+            so they only set the shape of the output.
 
         Returns
         -------
         np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+            The growth rate, with shape (nz,) if `ks` is None and (nz, nk)
+            otherwise.
         """
+        zs = self.z if zs is None else zs
+        if ks is None:
+            return self.fz_interp(zs, self.k[0])[:, 0]
         return self.fz_interp(zs, ks)
 
     def matter_power_spectrum(self, zs, ks) -> np.ndarray:
@@ -514,6 +513,22 @@ class DESplinedDensityLinearPerturbations:
         """
         Dz_div_Dlcdmz0 = self.dz_norm_lcdm_interp(0.0, 0.01)
         return self.base.sigma8_0() * Dz_div_Dlcdmz0
+
+    def sigma12(self) -> np.ndarray:
+        r"""RMS linear matter fluctuation in spheres of radius R = 12 Mpc.
+
+        The spectrum is the splined-f_DE linear spectrum, ``P_LCDM(k, 0)`` times
+        ``[D_de(z) / D_LCDM(0)]^2``, on the same wavenumber grid as the LCDM
+        base. The result is aligned with ``self.z``.
+        """
+        R = 12.0
+        k = self.base.k
+        pk = np.asarray(self.matter_power_spectrum(self.z, k), dtype=float)
+        pk = np.reshape(pk, (np.size(self.z), np.size(k)))
+        x = k * R
+        window = 3.0 * (np.sin(x) - x * np.cos(x)) / x**3
+        variance = np.trapezoid(k**2 * pk * window**2, x=k, axis=-1) / (2.0 * np.pi**2)
+        return np.sqrt(variance)
 
 
 class DESplinedDensityNonlinearPerturbations:
@@ -688,17 +703,13 @@ class DESplinedDensityNonlinearPerturbations:
         """
         return self.de_lin.growth_factor(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """
-        Calculate the growth rate for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Growth rate of the linear perturbations, see their `growth_rate`.
 
-        Returns:
-        --------
-        np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+        Without `zs`, it is evaluated on `self.z`, the redshift grid of this
+        instance.
         """
-
-        return self.de_lin.growth_rate(zs, ks)
+        return self.de_lin.growth_rate(self.z if zs is None else zs, ks)
 
     def sigma8_0(self) -> float:
         """Retrieve sigma8 at z=0."""

@@ -216,6 +216,22 @@ def test_growth_rate_shape_and_sign(camb_background, camb_linear, model_name, mg
 @pytest.mark.parametrize(
     "model_name,mgpars", SUPPORTED_MODELS, ids=[m for m, _ in SUPPORTED_MODELS]
 )
+def test_growth_rate_optional_arguments(
+    camb_background, camb_linear, model_name, mgpars
+):
+    """Without `ks`, f(z) on the largest scale; without `zs`, on the own grid."""
+    mg = _make_mg(camb_background, camb_linear, model_name, mgpars)
+    zs = np.array([0.0, 0.5, 1.5])
+
+    f = mg.growth_rate(zs)
+    assert f.shape == zs.shape
+    np.testing.assert_allclose(f, mg.growth_rate(zs, mg.k[:1])[:, 0], rtol=1e-12)
+    np.testing.assert_allclose(mg.growth_rate(), mg.growth_rate(mg.z), rtol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "model_name,mgpars", SUPPORTED_MODELS, ids=[m for m, _ in SUPPORTED_MODELS]
+)
 def test_matter_power_spectrum_shape_and_positivity(
     camb_background, camb_linear, model_name, mgpars
 ):

@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from scipy.integrate import cumulative_trapezoid, quad
+from scipy.integrate import quad
 from scipy.interpolate import CubicSpline
 
 try:
@@ -65,12 +65,12 @@ def test_w_of_z_is_the_clipped_cubic_spline():
 
 
 def test_density_integral_is_anchored_and_matches_constant_w():
-    # A one-point sample has no interval to integrate, so f_DE is 1.
-    assert float(get_de_density(1.7, Z_I, W_I)) == pytest.approx(1.0)
-    # An array is anchored at its first sample, not at z = 0.
-    partial = get_de_density(np.array([0.4, 0.8]), Z_I, W_I)
-    assert float(partial[0]) == pytest.approx(1.0)
-    assert float(partial[1]) != pytest.approx(1.0)
+    # Anchored at z = 0 whichever redshifts are requested, in any order.
+    z_any = np.array([1.7, 0.4, 0.0, 3.5])
+    expected = [_quad_fde(zi, Z_I, W_I) for zi in z_any]
+    np.testing.assert_allclose(get_de_density(z_any, Z_I, W_I), expected, rtol=1e-8)
+    for zi, value in zip(z_any, expected):
+        np.testing.assert_allclose(get_de_density(zi, Z_I, W_I), value, rtol=1e-8)
 
     z = np.linspace(0.0, 2.0, 2001)
     for w0 in (-1.0, -0.7):
@@ -84,12 +84,6 @@ def test_density_integral_is_anchored_and_matches_constant_w():
         [_quad_fde(zi, Z_I, W_I) for zi in at],
         rtol=1e-4,
     )
-    # Same anchor as cumulative_trapezoid of the sampled integrand.
-    w_grid = np.asarray(w_of_z(z, Z_I, W_I), dtype=float)
-    trap = np.exp(
-        3.0 * cumulative_trapezoid((1.0 + w_grid) / (1.0 + z), z, initial=0.0)
-    )
-    np.testing.assert_allclose(sampled, trap, rtol=0.0, atol=1e-12)
 
 
 def test_background_uses_an_integral_from_redshift_zero():
@@ -122,9 +116,7 @@ def test_background_uses_an_integral_from_redshift_zero():
     )
 
     background = _background()
-    # Hubble on a grid that starts at 0 agrees with f_DE integrated from 0.
-    # The density integral is anchored at the first sample, so the grid has
-    # to include z = 0.
+    # Hubble agrees with f_DE integrated from 0.
     h_zs = np.linspace(0.0, 1.8, 20)
     fde = get_de_density(h_zs, Z_I, W_I)
     e = np.sqrt(
@@ -139,6 +131,37 @@ def test_background_uses_an_integral_from_redshift_zero():
     chi_a = background.comoving_distance(np.array([1.0]))
     chi_b = other.comoving_distance(np.array([1.0]))
     assert abs(chi_a[0] - chi_b[0]) / chi_a[0] > 1e-3
+
+
+def test_distances_do_not_depend_on_the_requested_redshifts():
+    """A single redshift is as accurate as a fine grid."""
+    background = _background()
+
+    def inverse_hubble(z):
+        fde = _quad_fde(z, Z_I, W_I)
+        e2 = background.Omega_m0 * (1 + z) ** 3 + (1 - background.Omega_m0) * fde
+        return SPEED_OF_LIGHT / 1000.0 / COSMO["H0"] / np.sqrt(e2)
+
+    zs = np.array([1.65, 0.3, 3.0])
+    knots = [z for z in Z_I if z > 0.0]
+    hubble = [SPEED_OF_LIGHT / 1000.0 / inverse_hubble(z) for z in zs]
+    chi = [
+        quad(inverse_hubble, 0.0, z, points=[k for k in knots if k < z] or None)[0]
+        for z in zs
+    ]
+    np.testing.assert_allclose(background.hubble_parameter(zs), hubble, rtol=1e-8)
+    np.testing.assert_allclose(background.comoving_distance(zs), chi, rtol=1e-8)
+    for i, z in enumerate(zs):
+        for single in (float(z), np.array([z])):
+            np.testing.assert_allclose(
+                background.hubble_parameter(single), hubble[i], rtol=1e-8
+            )
+            np.testing.assert_allclose(
+                background.angular_diameter_distance(single),
+                chi[i] / (1.0 + z),
+                rtol=1e-8,
+            )
+    assert background.comoving_distance(0.0) == 0.0
 
 
 def test_background_rejects_curvature_and_unknown_units():

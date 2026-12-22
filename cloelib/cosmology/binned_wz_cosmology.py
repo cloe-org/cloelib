@@ -624,21 +624,26 @@ class DEBinnedEoSLinearPerturbations:
         """
         return self.dz_norm_dz0_interp(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """Calculate the growth rate f(z, k) for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Calculate the growth rate for given redshifts and wavenumbers.
 
         Parameters
         ----------
-        zs : array_like
-            Redshifts at which to calculate the growth rate.
-        ks : array_like
-            Wavenumbers at which to calculate the growth rate.
+        zs : array_like, optional
+            Redshifts, in increasing order. Defaults to `self.z`.
+        ks : array_like, optional
+            Wavenumbers in 1/Mpc. The growth rate does not depend on them,
+            so they only set the shape of the output.
 
         Returns
         -------
         np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+            The growth rate, with shape (nz,) if `ks` is None and (nz, nk)
+            otherwise.
         """
+        zs = self.z if zs is None else zs
+        if ks is None:
+            return self.fz_interp(zs, self.k[0])[:, 0]
         return self.fz_interp(zs, ks)
 
     def matter_power_spectrum(self, zs, ks) -> np.ndarray:
@@ -870,17 +875,13 @@ class DEBinnedEoSNonlinearPerturbations:
         """
         return self.de_lin.growth_factor(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """
-        Calculate the growth rate for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Growth rate of the linear perturbations, see their `growth_rate`.
 
-        Returns:
-        --------
-        np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+        Without `zs`, it is evaluated on `self.z`, the redshift grid of this
+        instance.
         """
-
-        return self.de_lin.growth_rate(zs, ks)
+        return self.de_lin.growth_rate(self.z if zs is None else zs, ks)
 
     def sigma8_0(self) -> float:
         """Retrieve sigma8 at z=0."""

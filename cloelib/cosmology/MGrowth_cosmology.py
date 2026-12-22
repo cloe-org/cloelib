@@ -415,21 +415,27 @@ class MGrowthLinearPerturbations:
         """
         return self.dz_norm_dz0_interp(zs, ks)
 
-    def growth_rate(self, zs, ks) -> np.ndarray:
-        """Calculate the growth rate f(z, k) for given redshifts and wavenumbers.
+    def growth_rate(self, zs=None, ks=None) -> np.ndarray:
+        """Calculate the growth rate for given redshifts and wavenumbers.
 
         Parameters
         ----------
-        zs : array_like
-            Redshifts at which to calculate the growth rate.
-        ks : array_like
-            Wavenumbers at which to calculate the growth rate.
+        zs : array_like, optional
+            Redshifts, in increasing order. Defaults to `self.z`.
+        ks : array_like, optional
+            Wavenumbers in 1/Mpc. If None, the growth rate is evaluated at the
+            largest scale, `self.k[0]`, which only matters for the models with
+            scale-dependent growth.
 
         Returns
         -------
         np.ndarray
-            The growth rate as a function of redshift and wavenumber.
+            The growth rate, with shape (nz,) if `ks` is None and (nz, nk)
+            otherwise.
         """
+        zs = self.z if zs is None else zs
+        if ks is None:
+            return self.fz_interp(zs, self.k[0])[:, 0]
         return self.fz_interp(zs, ks)
 
     def matter_power_spectrum(self, zs, ks) -> np.ndarray:

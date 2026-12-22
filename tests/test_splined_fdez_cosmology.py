@@ -9,9 +9,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy.integrate import quad
 from scipy.interpolate import CubicSpline
 
 try:
+    from cloelib.utils.constants import SPEED_OF_LIGHT
     from cloelib.cosmology.binned_fdez_cosmology import _first_bin_fde
     from cloelib.cosmology.splined_fdez_cosmology import (
         DESplinedDensityBackground,
@@ -154,6 +156,38 @@ def _background(w0):
     return DESplinedDensityBackground(
         COSMO, Z_WITH_ANCHOR, F_WITH_ANCHOR, w0_transition=w0
     )
+
+
+@pytest.mark.parametrize("w0", [None, -0.8])
+def test_distances_do_not_depend_on_the_requested_redshifts(w0):
+    """A single redshift is as accurate as a fine grid."""
+    background = _background(w0)
+
+    def inverse_hubble(z):
+        fde = float(fde_of_z(z, Z_WITH_ANCHOR, F_WITH_ANCHOR, w0_transition=w0))
+        e2 = background.Omega_m0 * (1 + z) ** 3 + (1 - background.Omega_m0) * fde
+        return SPEED_OF_LIGHT / 1000.0 / COSMO["H0"] / np.sqrt(e2)
+
+    zs = np.array([1.65, 0.3, 3.0])
+    knots = [z for z in Z_WITH_ANCHOR if z > 0.0]
+    hubble = [SPEED_OF_LIGHT / 1000.0 / inverse_hubble(z) for z in zs]
+    chi = [
+        quad(inverse_hubble, 0.0, z, points=[k for k in knots if k < z] or None)[0]
+        for z in zs
+    ]
+    np.testing.assert_allclose(background.hubble_parameter(zs), hubble, rtol=1e-8)
+    np.testing.assert_allclose(background.comoving_distance(zs), chi, rtol=1e-8)
+    for i, z in enumerate(zs):
+        for single in (float(z), np.array([z])):
+            np.testing.assert_allclose(
+                background.hubble_parameter(single), hubble[i], rtol=1e-8
+            )
+            np.testing.assert_allclose(
+                background.angular_diameter_distance(single),
+                chi[i] / (1.0 + z),
+                rtol=1e-8,
+            )
+    assert background.comoving_distance(0.0) == 0.0
 
 
 def test_background_is_normalised_at_zero_and_w0_moves_the_ramp():

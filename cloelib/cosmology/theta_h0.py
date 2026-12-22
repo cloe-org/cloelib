@@ -140,6 +140,48 @@ def _chi_on_grid(z_grid, de_density_factor, H0mpc, omega_de, matter_radiation):
     return r_dimless / H0mpc
 
 
+# Gauss-Legendre rule and widest redshift panel of ``dimensionless_distance``
+_GL_X, _GL_W = np.polynomial.legendre.leggauss(8)
+_MAX_PANEL = 0.5
+
+
+def dimensionless_distance(zs, expansion, breaks):
+    """Integral of ``1/E(z)`` from ``z = 0`` to each redshift in ``zs``.
+
+    The integration nodes do not depend on ``zs`` being a fine grid, so a
+    single redshift is as accurate as an array.
+
+    Parameters
+    ----------
+    zs : float or np.ndarray
+        Redshifts, in any order and of any shape.
+    expansion : callable
+        ``E(z) = H(z)/H0`` for an array of redshifts.
+    breaks : np.ndarray
+        Redshifts where ``E(z)`` is not smooth, such as spline knots.
+
+    Returns
+    -------
+    np.ndarray
+        Dimensionless distances, with the shape of ``zs``.
+    """
+    zs = np.asarray(zs, dtype=float)
+    if zs.size == 0:
+        return np.zeros(zs.shape)
+    z_max = np.max(zs)
+    breaks = np.asarray(breaks, dtype=float)
+    breaks = breaks[(breaks > 0.0) & (breaks < z_max)]
+    panels = np.arange(0.0, z_max, _MAX_PANEL)
+    edges = np.unique(np.concatenate(([0.0], panels, breaks, np.ravel(zs))))
+
+    half = 0.5 * np.diff(edges)
+    middle = 0.5 * (edges[1:] + edges[:-1])
+    nodes = middle[:, None] + half[:, None] * _GL_X
+    integrals = half * ((1.0 / expansion(nodes)) @ _GL_W)
+    distance = np.concatenate(([0.0], np.cumsum(integrals)))
+    return distance[np.searchsorted(edges, zs)]
+
+
 def _comoving_distance_to_zstar(
     H0,
     z_star_array,

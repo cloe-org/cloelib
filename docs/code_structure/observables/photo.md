@@ -122,7 +122,8 @@ tracer = ShearTracer(
 
 `ia_model="TATT+VS"` adds the velocity-shear term `C_t * t_ij`, with amplitude `nuisance_params["AtIA"]`,
 normalised like `AIA` (`C_t / C_1 = A_t / A_1`, with the same `EtaIA` and
-`z0IA` scaling). Its four extra kernels come from FAST-PT's `IA_ct`.
+`z0IA` scaling). Pass `nuisance_params["EtatIA"]` to give `A_t` its own
+redshift index instead of `EtaIA`. Its four extra kernels come from FAST-PT's `IA_ct`.
 fast-pt 4.1.1 returns the (13) part of `IA_ct`'s `P_0tE` a factor 2 too large,
 so `PBJTATTLoopComputer` corrects the `tatt_0_tE` kernel built from it. The
 correction is only verified for

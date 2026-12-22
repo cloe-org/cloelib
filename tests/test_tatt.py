@@ -276,6 +276,23 @@ def test_tatt_vs_d1_c2_scales_as_inverse_growth(cosmo_setup):
         )
 
 
+def test_tatt_vs_eta_t(cosmo_setup):
+    """`EtatIA` gives C_t its own (1+z)/(1+z0) index; by default it is `EtaIA`."""
+    default_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)
+    default = default_tracer.ia
+    same_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7, EtatIA=default.eta1)
+    own_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7, EtatIA=default.eta1 + 2)
+    same, own = same_tracer.ia, own_tracer.ia
+    zs = _stub_bank(cosmo_setup)[0].zs
+
+    np.testing.assert_array_equal(np.asarray(same._Ct(zs)), np.asarray(default._Ct(zs)))
+    ratio = ((1 + zs) / (1 + default.z0)) ** 2
+    np.testing.assert_allclose(
+        np.asarray(own._Ct(zs)), np.asarray(default._Ct(zs)) * ratio, rtol=1e-12
+    )
+    np.testing.assert_array_equal(np.asarray(own._C1(zs)), np.asarray(default._C1(zs)))
+
+
 def test_tatt_vs_requirements(cosmo_setup):
     """TATT+VS adds all four velocity-shear kernels for II, only one for GI."""
     tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)

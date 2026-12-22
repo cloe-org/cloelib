@@ -39,8 +39,9 @@ intrinsic-alignment options - lives in this one module:
   ks, zs)` interface is also supported, for a different PT backend.
 - `ia_model="TATT+VS"`: TATT plus the velocity-shear term `C_t * t_ij`
   (Eqs. 2.46-2.48 of Bakx et al. 2023, arXiv:2303.15565), with amplitude
-  `nuisance_params["AtIA"]`. Its four extra one-loop kernels come from
-  `fastpt.FASTPT.IA_ct`.
+  `nuisance_params["AtIA"]` and optional redshift index
+  `nuisance_params["EtatIA"]` (default `EtaIA`). Its four extra one-loop
+  kernels come from `fastpt.FASTPT.IA_ct`.
 - `ia_model="TATT+VS-D1"`: TATT+VS with the `A2` term `C2` scaling as
   `1/D(z)` instead of `1/D(z)**2`.
 - `TATTMContribution` (Herle et al. 2026, arXiv:2601.15851): ties TATT's
@@ -462,7 +463,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
     TATT+VS (`A_t` given) adds the velocity-shear term `C_t * t_ij`, with
     `C_t` normalised like `C1`:
 
-        C_t(z)        = -A_t * C_IA * Omega_m0 * ((1+z)/(1+z0))**eta1 / D(z)
+        C_t(z)        = -A_t * C_IA * Omega_m0 * ((1+z)/(1+z0))**eta_t / D(z)
 
         P_II^EE(z,k)  += 2*C1(z)*C_t(z)*D(z)**4 * P_0_tE(k)
                        + 2*C1delta(z)*C_t(z)*D(z)**4 * P_0E_tE(k)
@@ -506,10 +507,12 @@ class TATTContribution(IntrinsicAlignmentContribution):
         `TATTContribution` only ever reports kernel values it can stand
         behind as real physics.
       A_t: velocity-shear amplitude, normalised like `A1` (so
-        `C_t / C1 = A_t / A1`). `None` (default) leaves the term out (TATT);
-        a value turns it on (TATT+VS) and adds the four `_VS_KERNELS`.
+        `C_t / C1 = A_t / A1` at `z0`). `None` (default) leaves the term out
+        (TATT); a value turns it on (TATT+VS) and adds the four `_VS_KERNELS`.
       c2_growth_power: power of `D(z)` in the denominator of `C2`: 2
         (default, TATT and TATT+VS) or 1 (TATT+VS-D1).
+      eta_t: redshift-evolution index for `A_t`'s (1+z)/(1+z0) scaling.
+        `None` (default) uses `eta1`, so that `C_t / C1 = A_t / A1` at all z.
     """
 
     def __init__(
@@ -525,6 +528,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
         C_IA: float = 0.0134,
         A_t: Optional[float] = None,
         c2_growth_power: int = 2,
+        eta_t: Optional[float] = None,
     ) -> None:
         # weak: avoids a tracer <-> contribution reference cycle (gh-714)
         self._tracer: ShearTracer = weakref.proxy(tracer)
@@ -537,6 +541,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
         self.C_IA = C_IA
         self.A_t = A_t
         self.c2_growth_power = c2_growth_power
+        self.eta_t = eta_t
         self._loop_computer = loop_computer
 
     def compute_kernel(self, z):
@@ -592,14 +597,11 @@ class TATTContribution(IntrinsicAlignmentContribution):
 
     def _Ct(self, zs):
         assert self.A_t is not None  # only called for TATT+VS
+        eta_t = self.eta1 if self.eta_t is None else self.eta_t
         omega_m0 = self._tracer.background.Omega_m(0.0)
         d = _growth_factor_1d(self._loop_computer.linear_perturbations, zs)
         return (
-            -self.A_t
-            * self.C_IA
-            * omega_m0
-            * ((1 + zs) / (1 + self.z0)) ** self.eta1
-            / d
+            -self.A_t * self.C_IA * omega_m0 * ((1 + zs) / (1 + self.z0)) ** eta_t / d
         )
 
     def _D4(self, zs):
@@ -1109,7 +1111,8 @@ class ShearTracer:
             `nuisance_params["A2IA"]`, `nuisance_params["bTA"]`, and optionally
             `nuisance_params["Eta2IA"]`/`["z0IA"]` (default 0.0/0.62).
             `"TATT+VS"` does the same and adds the velocity-shear term with
-            amplitude `nuisance_params["AtIA"]`. `"TATT+VS-D1"` is `"TATT+VS"`
+            amplitude `nuisance_params["AtIA"]` and optionally redshift index
+            `nuisance_params["EtatIA"]` (default `EtaIA`). `"TATT+VS-D1"` is `"TATT+VS"`
             with the `A2` term scaling as `1/D(z)` instead of `1/D(z)**2`.
             `"TATT-M"` builds a `TATTMContribution` (Herle et al. 2026,
             arXiv:2601.15851 - per-bin IA amplitude tied to halo mass/red
@@ -1355,6 +1358,7 @@ class ShearTracer:
                 C_IA=nuisance_params.get("CIA", 0.0134),
                 A_t=nuisance_params["AtIA"] if ia_model in vs_models else None,
                 c2_growth_power=1 if ia_model == "TATT+VS-D1" else 2,
+                eta_t=nuisance_params.get("EtatIA"),
             )
         if ia_model == "TATT-M":
             if tatt_loop_computer is None:

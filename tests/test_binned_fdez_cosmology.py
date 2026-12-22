@@ -7,7 +7,7 @@ import pytest
 from scipy.integrate import quad
 
 try:
-    from cloelib.auxiliary.units import SPEED_OF_LIGHT
+    from cloelib.utils.constants import SPEED_OF_LIGHT
     from cloelib.cosmology.binned_fdez_cosmology import (
         DEBinnedDensityBackground,
         DEBinnedDensityLinearPerturbations,

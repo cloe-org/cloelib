@@ -8,7 +8,7 @@ from scipy.integrate import cumulative_trapezoid, quad
 from scipy.interpolate import CubicSpline
 
 try:
-    from cloelib.auxiliary.units import SPEED_OF_LIGHT
+    from cloelib.utils.constants import SPEED_OF_LIGHT
     from cloelib.cosmology.splined_wz_cosmology import (
         DESplinedEoSBackground,
         DESplinedEoSLinearPerturbations,

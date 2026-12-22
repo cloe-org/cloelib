@@ -1,8 +1,14 @@
 """Implementation of Background and Perturbation cosmology using CLASS."""
 
 # cloelib imports
-from cloelib.cosmology.cosmology import Background, Perturbations
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.cosmology.cosmology import (
+    CB_CROSS_CORRELATED,
+    CB_CROSS_LINEAR_NU,
+    Background,
+    Perturbations,
+)
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c0
+from cloelib.utils.geometry import transverse_distance
 
 # General imports
 import numpy as np
@@ -19,8 +25,6 @@ except ImportError as e:
 
 class CLASSBackground:
     """A wrapper for CLASS background cosmological calculations."""
-
-    c0 = SPEED_OF_LIGHT / 1000
 
     def __init__(
         self,
@@ -193,7 +197,7 @@ class CLASSBackground:
         """
         H = np.array([self.results.Hubble(z) for z in zs])  # CLASS returns H in 1/Mpc
         if units == "km/s/Mpc":
-            return H * CLASSBackground.c0  # Convert to km/s/Mpc
+            return H * c0  # Convert to km/s/Mpc
         elif units == "1/Mpc":
             return H
         else:
@@ -213,7 +217,7 @@ class CLASSBackground:
 
     def transverse_comoving_distance(self, zs: np.ndarray) -> np.ndarray:
         """
-        Return the transverse comoving distance between two redshifts.
+        Return the transverse comoving distance f_K(chi) as a function of redshift.
 
         Args:
             zs (np.ndarray): Array of redshifts.
@@ -221,16 +225,9 @@ class CLASSBackground:
         Returns:
             (np.ndarray): Transverse comoving distance values.
         """
-        x = self.comoving_distance(zs)
-
-        if self.Omega_k0 == 0.0:
-            y = x
-        elif self.Omega_k0 > 0.0:
-            y = np.sinh(np.sqrt(self.Omega_k0) * x) / np.sqrt(self.Omega_k0)
-        else:
-            y = np.sin(np.sqrt(-self.Omega_k0) * x) / np.sqrt(-self.Omega_k0)
-
-        return y
+        return np.asarray(
+            transverse_distance(self.comoving_distance(zs), self.Omega_k0, self.H0)
+        )
 
     def angular_diameter_distance(self, zs: np.ndarray) -> np.ndarray:
         """
@@ -294,6 +291,8 @@ class CLASSBackground:
 
 class CLASSLinearPerturbations:
     """Class for perturbations cosmology using CLASS, inheriting from Perturbations parent class."""
+
+    cb_cross_prescription = CB_CROSS_CORRELATED
 
     def __init__(self, background: Background, redshifts: np.ndarray):
         """Initialize the CLASSLinearPerturbation instance."""
@@ -448,6 +447,12 @@ class CLASSLinearPerturbations:
 class CLASSNonLinearPerturbations:
     """Class for non-linear perturbations cosmology using CLASS, inheriting from Perturbations parent class."""
 
+    # CLASS runs its nonlinear model (halofit/HMcode) on P_cb separately from
+    # P_mm, so the cb x matter cross spectrum follows neither prescription
+    # exactly: they differ by ~1% at mnu = 0.15 eV with HMcode2020.
+    # CB_CROSS_LINEAR_NU only uses CLASS's own nonlinear P_cb and linear spectra.
+    cb_cross_prescription = CB_CROSS_LINEAR_NU
+
     def __init__(
         self,
         background: Background,
@@ -461,9 +466,9 @@ class CLASSNonLinearPerturbations:
 
         Args:
             background: Background cosmology object.
-            linearperturbations: Linear perturbations object (unused by CLASS, which computes
-                nonlinear corrections internally; accepted for interface compatibility with
-                emulator-based NonLinPerturbations classes).
+            linearperturbations: Linear perturbations object (CLASS computes the nonlinear
+                corrections internally). Only needed for the cb x matter cross spectrum,
+                e.g. `CLASSLinearPerturbations` on the same background.
             redshifts (np.ndarray): Array of redshifts for the calculations.
             nonlinear_model (Optional[str]): The nonlinear model to use. Defaults to None
                 (no nonlinear), or "hmcode" if `log10TAGN` is given.
@@ -479,6 +484,7 @@ class CLASSNonLinearPerturbations:
         """
         self.background = background
         self.z = redshifts
+        self.linearperturbations = linearperturbations
         self.kmax = 100
 
         if log10TAGN is not None:

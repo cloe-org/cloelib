@@ -4,17 +4,18 @@ Module implementing CMB lensing.
 This class is compatible with the Tracer protocol.
 """
 
+import weakref
+
 # cloelib imports
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
+from cloelib.utils.geometry import transverse_distance
+from cloelib.utils.redshift import check_nonzero_redshifts
 from cloelib.cosmology.cosmology import Perturbations
+from cloelib.observables.photo.contributions import unit_sigma
 
 # General imports
 from typing import Any
 import jax.numpy as np
-
-
-# UNITS
-c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
 
 
 class CMBLensingContribution:
@@ -41,8 +42,11 @@ class CMBLensingContribution:
     before this class existed.
     """
 
+    traces_potential = True
+
     def __init__(self, tracer: "CMBLensingTracer") -> None:
-        self._tracer = tracer
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: CMBLensingTracer = weakref.proxy(tracer)
 
     def compute_kernel(self, z):
         return self._tracer.get_window(z)
@@ -66,10 +70,7 @@ class CMBLensingTracer:
         z : np.ndarray
             A 1-dimensional array used to perform line-of-sight integration.
         """
-        if 0.0 in z:
-            raise ValueError(
-                "One of the z array elements is equal to zero, breaking Limber integration."
-            )
+        check_nonzero_redshifts(z)
         self.perturbations = perturbations
         self.background = self.perturbations.background
         self.z = z
@@ -87,17 +88,16 @@ class CMBLensingTracer:
         return (self.convergence,)
 
     def get_window(self, z):
-        r"""Compute the Window.
+        r"""Computes CMB lensing window function
 
-        Computes CMB lensing window function
-
-        .. math::
+        $$
             W^{\kappa}(\ell, z, k) =
             \frac{3}{2}\left ( \frac{H_0}{c}\right )^2
             \Omega_{{\rm m},0} (1 + z)
             f_K\left[\tilde{r}(z)\right]
             \frac{f_K\left[\tilde{r}(z_*) - \tilde{r}(z)\right]}
             {f_K\left[\tilde{r}(z_*)\right]}\\
+        $$
 
         Parameters
         ----------
@@ -109,19 +109,24 @@ class CMBLensingTracer:
         window: np.ndarray
         """
         Omega_m0 = self.background.Omega_m(0.0)
+        Ok, H0 = self.background.Omega_k0, self.background.H0
+        rz = self.background.comoving_distance(z)
         factor = (
             3
             / 2
             * (self.background.H0 / c_0) ** 2
             * Omega_m0
             * (1 + z)
-            * self.background.comoving_distance(z)
+            * transverse_distance(rz, Ok, H0)
         )
-        rz = self.background.comoving_distance(z)
         # `Any`: backends accept a scalar redshift here, which the
         # `Background` protocol's `comoving_distance(zs: T)` doesn't express.
         z_star: Any = self.background.z_star
         rz_star = self.background.comoving_distance(z_star)
-        efficiency = 1 - rz / rz_star
-        result = factor * efficiency
+        efficiency = transverse_distance(rz_star - rz, Ok, H0) / transverse_distance(
+            rz_star, Ok, H0
+        )
+        # MG lensing modification Sigma(z); unity for GR / LCDM perturbations.
+        Sigma = getattr(self.perturbations, "Sigma", unit_sigma)(z)
+        result = factor * efficiency * Sigma
         return np.expand_dims(result, 0)

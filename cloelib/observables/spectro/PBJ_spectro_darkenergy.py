@@ -124,14 +124,13 @@ class PBJSpectroPowerDarkEnergy:
         D = np.squeeze(de.dz_norm_lcdm_interp(self.redshift, 0.05))
         return f, D
 
-    def _linear_spectrum(self, kind: str) -> np.ndarray:
-        """LCDM P(k, z=0) on the PBJ wavenumber grid, squeezed to 1d."""
-        spectrum = (
-            self.linear_perturbations_lcdm.matter_power_spectrum_cb
-            if kind == "cb"
-            else self.linear_perturbations_lcdm.matter_power_spectrum
+    def _linear_spectrum(self) -> np.ndarray:
+        """LCDM cdm+baryon P(k, z=0) on the PBJ wavenumber grid, squeezed to 1d."""
+        return np.squeeze(
+            self.linear_perturbations_lcdm.matter_power_spectrum_cb(
+                0.0, pbj_obj.kL, hubble_units=False, k_hunit=False
+            )
         )
-        return np.squeeze(spectrum(0.0, pbj_obj.kL, hubble_units=False, k_hunit=False))
 
     def Pk2d_rsd(self, k: np.ndarray, mu: np.ndarray) -> np.ndarray:
         r"""2D power spectrum from couplings of density and velocity fields.
@@ -143,7 +142,7 @@ class PBJSpectroPowerDarkEnergy:
         Returns:
           Pk2d_rsd (np.ndarray): 2D power spectrum from couplings of density and velocity fields
         """
-        plinear = self._linear_spectrum("cb")
+        plinear = self._linear_spectrum()
         pbj_obj._Pgg_kmu_terms(plinear, self.cosmo, units="1/Mpc")
         f, D = self._de_growth()
 
@@ -182,7 +181,7 @@ class PBJSpectroPowerDarkEnergy:
         Pk2d: np.ndarray
             2D power spectrum of specific terms
         """
-        plinear = self._linear_spectrum("total")
+        plinear = self._linear_spectrum()
         pbj_obj._Pgg_kmu_terms(plinear, self.cosmo, units="1/Mpc")
         f, D = self._de_growth()
 

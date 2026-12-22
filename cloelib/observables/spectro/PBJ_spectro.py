@@ -10,7 +10,7 @@ import numpy as np
 try:
     from pbjcosmo.theory import Theory
 
-    pbj_obj = Theory()
+    pbj_obj = Theory(kmin=1e-5, npoints=1158)
 except (ImportError, AttributeError, TypeError) as e:
     raise ImportError(f"PBJ could not be imported or initialised: {e}")
 
@@ -102,12 +102,14 @@ class PBJSpectroPower:
         Returns:
           Pk2d_rsd (np.ndarray): 2D power spectrum from couplings of density and velocity fields
         """
-        # A scalar redshift makes the HMcode spline return shape (1, Nk).
-        plinear = np.squeeze(
-            self.linear_perturbations.matter_power_spectrum_cb(
-                0.0, pbj_obj.kL, hubble_units=False, k_hunit=False
-            )
+        plinear = self.linear_perturbations.matter_power_spectrum_cb(
+            0.0, pbj_obj.kL, hubble_units=False, k_hunit=False
         )
+
+        # Squeeze linear P(k) here to account for the format of different cosmology backends
+        plinear = plinear.squeeze()
+        D_cb = self.linear_perturbations.growth_factor_cb(self.redshift, 0.05).squeeze()
+
         pbj_obj._Pgg_kmu_terms(plinear, self.cosmo, units="1/Mpc")
 
         pkmu = pbj_obj.P_kmu_2D(
@@ -120,9 +122,7 @@ class PBJSpectroPower:
                     self.linear_perturbations.z == self.redshift
                 ]
             ),
-            D=np.squeeze(
-                self.linear_perturbations.growth_factor_cb(self.redshift, 0.05)
-            ),
+            D=D_cb,
             cosmo=self.cosmo,
             IRres=True,
             **self.parameters,
@@ -155,11 +155,13 @@ class PBJSpectroPower:
         Pk2d: np.ndarray
             2D power spectrum of specific terms
         """
-        plinear = np.squeeze(
-            self.linear_perturbations.matter_power_spectrum(
-                0.0, pbj_obj.kL, hubble_units=False, k_hunit=False
-            )
+        plinear = self.linear_perturbations.matter_power_spectrum_cb(
+            0.0, pbj_obj.kL, hubble_units=False, k_hunit=False
         )
+        # Squeeze linear P(k) here to account for the format of different cosmology backends
+        plinear = plinear.squeeze()
+        D_cb = self.linear_perturbations.growth_factor_cb(self.redshift, 0.05).squeeze()
+
         pbj_obj._Pgg_kmu_terms(plinear, self.cosmo, units="1/Mpc")
 
         pkmu_marg_dict = pbj_obj.P_kmu_2D_marg_dict(
@@ -172,7 +174,7 @@ class PBJSpectroPower:
                     self.linear_perturbations.z == self.redshift
                 ]
             ),
-            D=np.squeeze(self.linear_perturbations.growth_factor(self.redshift, 0.05)),
+            D=D_cb,
             cosmo=self.cosmo,
             IRres=True,
             b1=self.parameters["b1"],

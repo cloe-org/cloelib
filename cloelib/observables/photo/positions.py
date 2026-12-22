@@ -43,13 +43,24 @@ See `CONTRIBUTION_ARCHITECTURE.md` for the design this all follows.
 """
 
 # cloelib imports
+import weakref
 from typing import Any, Callable, Protocol
 
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
+from cloelib.utils.geometry import transverse_distance
 from cloelib.cosmology.cosmology import Perturbations
-from cloelib.auxiliary.math_utils import cached_stacked_simpson
-from cloelib.auxiliary.systematics import shift_dndz_jax, stretch_dndz_jax
-from cloelib.observables.photo.contributions import IntrinsicAlignmentContribution
+from cloelib.utils.math_functions import cached_stacked_simpson
+from cloelib.utils.redshift import check_nonzero_redshifts
+from cloelib.utils.systematics import apply_dndz_systematics
+from cloelib.observables.photo.contributions import CB, MATTER
+from cloelib.observables.photo.contributions import (
+    IntrinsicAlignmentContribution,
+    NonLimberSpec,
+    ell_prefactor_magnification,
+    ell_prefactor_one,
+    ell_prefactor_rsd,
+    unit_sigma,
+)
 from cloelib.observables.photo.spectrum_engine import (
     PkTerm,
     SpectraBank,
@@ -65,8 +76,6 @@ import jax.lax as lx
 import numpy as _numpy
 from scipy import interpolate as _scipy_interpolate
 
-# UNITS
-c_0 = SPEED_OF_LIGHT / 1000  # Convert to km/s
 
 # The seven terms `fastpt.FASTPT.one_loop_dd_bias_b3nl` returns beyond the
 # plain matter loop (`P_1loop`, `Ps` - already available as
@@ -158,6 +167,18 @@ def _interp_linear_2d_queries(chi, y_bz, xq_lz):
 
 @jax.jit
 def get_photo_rsd(ells, chi, S_bin_z):
+    """Evaluate the shifted-distance approximation to the photo-RSD kernel.
+
+    Args:
+        ells (array_like): Multipoles, shape ``(n_ell,)``.
+        chi (array_like): Comoving-distance grid, shape ``(n_z)``, used as the
+            interpolation coordinate.
+        S_bin_z (array_like): Source term sampled on ``chi``, shape ``(n_bin, n_z)``.
+
+    The returned RSD kernel is indexed by multipole, tomographic bin, and
+    redshift. Shifted queries outside the supplied distance grid contribute
+    zero; multipoles below two also have zero contribution.
+    """
     Lm1, L0, Lp1 = _L_coeffs(ells)
     am1, _, ap1 = _alpha_coeffs(ells)
 
@@ -183,20 +204,48 @@ class GalaxyBiasContribution:
     `AngularTwoPoint` don't need to change either way.
     """
 
+    nonlimber_spec = NonLimberSpec(
+        power=1,
+        derivative=0,
+        ell_prefactor=ell_prefactor_one,
+        divide_by_chi2=False,
+    )
+
     def __init__(self, tracer: "PositionsTracer") -> None:
-        self._tracer = tracer
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: PositionsTracer = weakref.proxy(tracer)
+
+    @property
+    def field(self) -> str:
+        """Galaxies trace cb with `use_Pcb=True`, the total matter otherwise."""
+        return CB if self._tracer.use_Pcb else MATTER
 
     def compute_kernel(self, z):
+        """Return the raw galaxy-bias kernel, shape ``(n_bin, n_z)``."""
         return self._tracer.get_window_positions(z)
 
 
 class MagnificationContribution:
-    """Magnification-bias kernel term of `PositionsTracer.get_window()`."""
+    """Magnification-bias kernel term of `PositionsTracer.get_window()`.
+
+    Lensing by the total matter, so it traces `MATTER` even with
+    `use_Pcb=True` (the default `field`).
+    """
+
+    nonlimber_spec = NonLimberSpec(
+        power=-1,
+        derivative=0,
+        ell_prefactor=ell_prefactor_magnification,
+        divide_by_chi2=True,
+    )
+    traces_potential = True
 
     def __init__(self, tracer: "PositionsTracer") -> None:
-        self._tracer = tracer
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: PositionsTracer = weakref.proxy(tracer)
 
     def compute_kernel(self, z):
+        """Return the raw magnification kernel, shape ``(n_bin, n_z)``."""
         return self._tracer.get_window_magnification(z)
 
 
@@ -236,9 +285,7 @@ class PBJNonlinearBiasLoopComputer:
     Takes the *same* `perturbations` object you'd pass to `PositionsTracer` -
     typically nonlinear, so this class resolves the actual linear source
     itself: `perturbations.linearperturbations` if that attribute exists,
-    else `perturbations` itself (assumed already linear). Same known gap as
-    `PBJTATTLoopComputer`: `CAMBNonLinearPerturbations` does not (yet) set
-    `.linearperturbations`.
+    else `perturbations` itself (assumed already linear).
 
     `sig4` (FAST-PT's `_get_sig4`) is a single k-independent normalisation
     constant (a UV-sensitive loop integral, not itself a function of k),
@@ -275,10 +322,11 @@ class PBJNonlinearBiasLoopComputer:
             )
         self._fpt = fpt
         # See class docstring: use the nonlinear backend's own linear
-        # source if it has one, else assume `perturbations` is linear.
-        self.linear_perturbations = getattr(
-            perturbations, "linearperturbations", perturbations
-        )
+        # source if it has one, else assume `perturbations` is linear. A
+        # `linearperturbations` set to None (e.g. a CLASS backend built
+        # without one) counts as missing.
+        linear = getattr(perturbations, "linearperturbations", None)
+        self.linear_perturbations = perturbations if linear is None else linear
         self._cached_ks: _numpy.ndarray | None = None
         self._cached_kernels: dict[str, _numpy.ndarray] | None = None
 
@@ -355,6 +403,15 @@ class PBJNonlinearBiasLoopComputer:
         return kernels
 
     def compute(self, name: str):
+        """Return the cached FAST-PT callable for a nonlinear-bias kernel.
+
+        ``name`` must be one of the kernel names in ``_NLBIAS_KERNELS``.
+        The returned ``SpectrumRequest.compute(matter_pk, ks, zs)`` callable
+        ignores ``matter_pk`` and ``zs`` because these kernels depend only on
+        k, and returns shape ``(len(ks),)``. Kernels are cached while the
+        requested k grid is unchanged.
+        """
+
         def _compute(matter_pk, ks, zs):
             del matter_pk, zs  # pure k-kernel; no z-dependence at all
             return jnp.asarray(self._kernels_for(ks)[name])
@@ -411,10 +468,12 @@ class NonLinearGalaxyBiasContribution:
 
     `P_g,delta` is used for every pairing with a non-density contribution
     (`LensingContribution`, `MagnificationContribution`, a CMB-lensing
-    kernel, ...) except an `IntrinsicAlignmentContribution` (NLA or TATT):
+    kernel, ...) except an `IntrinsicAlignmentContribution` (NLA, NLA-M or TATT):
     there, only the *linear*-bias term `b1 P_dd` is used (`get_pk_terms`
     returns a single `b1 * matter_pk` term, deferring the rest of the
-    amplitude to the IA side's own kernel) - matching production CLOE's
+    amplitude to the IA side's own kernel; an IA model with its own
+    `get_pk_terms`, e.g. TATT-M, builds the cross itself against the `b1`
+    kernel) - matching production CLOE's
     `Pgi_phot_halo_nla`/`_tatt` (`cloe/non_linear/pgL_phot.py`,
     github.com/cloe-org/CLOE), which likewise never applies its own
     `_add_NLbias_contributions_gL` to the galaxy-intrinsic cross (a
@@ -433,6 +492,11 @@ class NonLinearGalaxyBiasContribution:
     *within* a bin is not supported (each bias parameter is one constant
     per bin, matching `GalaxyBiasContribution`'s `"per_bin"` model, not its
     `"per_bin_int"`/`"poly"` ones) - a real, deliberate scope limit.
+
+    Every term is built from the total matter power spectrum (`P_dd` =
+    `P_mm`, one-loop kernels from the linear `P_mm`), so this class traces
+    `MATTER` only: `PositionsTracer(use_Pcb=True)` raises
+    `NotImplementedError` for `galaxy_bias_model="nonlinear"`.
 
     Args:
       tracer: the owning `PositionsTracer`.
@@ -462,7 +526,8 @@ class NonLinearGalaxyBiasContribution:
         b3nl: np.ndarray,
         bk2: np.ndarray,
     ) -> None:
-        self._tracer = tracer
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: PositionsTracer = weakref.proxy(tracer)
         self.b1 = b1
         self.b2 = b2
         self.bs2 = bs2
@@ -474,7 +539,9 @@ class NonLinearGalaxyBiasContribution:
     def _bias_kernel(self, bias_array, z):
         """Per-bin bias-weighted density kernel: `bias_i * n_i(z) * H(z)/c`."""
         h_over_c = self._tracer.perturbations.background.hubble_parameter(z) / c_0
-        return bias_array[:, None] * self._tracer.dndz_shifted * h_over_c[None, :]
+        return (
+            bias_array[:, None] * self._tracer.dndz_with_systematics * h_over_c[None, :]
+        )
 
     def compute_kernel(self, z):
         """The `b1` (linear-bias) part of the window only - diagnostic/
@@ -514,6 +581,11 @@ class NonLinearGalaxyBiasContribution:
         return result
 
     def get_spectrum_requests(self):
+        """Return one spectrum request per FAST-PT bias kernel.
+
+        Interaction-specific requirements may prune these requests when the
+        other contribution is intrinsic alignment.
+        """
         return tuple(
             SpectrumRequest(name=name, compute=self._loop_computer.compute(name))
             for name in _NLBIAS_KERNELS
@@ -578,6 +650,10 @@ class NonLinearGalaxyBiasContribution:
         k_b1 = self._bias_kernel(self.b1, zs)
 
         if isinstance(other, IntrinsicAlignmentContribution):
+            if getattr(other, "get_pk_terms", None) is not None:
+                # The IA side builds the cross itself (e.g. TATT-M), against
+                # this contribution's `compute_kernel` (the b1 part).
+                return None
             return (PkTerm(k_b1, other.compute_kernel(zs), matter_pk),)
 
         pd1d2 = self._loop_pk(bank, "nlbias_Pd1d2")
@@ -629,6 +705,47 @@ class NonLinearGalaxyBiasContribution:
         )
 
 
+class RSDContribution:
+    """Redshift-space-distortion kernel term, beyond Limber only.
+
+    $$
+        W_i^{\\rm RSD}(z) = n_i(z)\\,\\frac{H(z)\\,f(z)}{c}
+    $$
+
+    with $n_i$ the shifted/stretched redshift distribution. Not part of
+    `PositionsTracer.get_contributions()` (hence of `get_window()` and the
+    Limber computation, which treat RSD through the `ell`-dependent
+    `get_window_rsd` instead): it enters the beyond-Limber integral via
+    `PositionsTracer.get_nonlimber_contributions()`, only when the tracer
+    was built with `include_rsd=True`.
+    """
+
+    nonlimber_spec = NonLimberSpec(
+        power=1,
+        derivative=2,
+        ell_prefactor=ell_prefactor_rsd,
+        divide_by_chi2=False,
+    )
+
+    def __init__(self, tracer: "PositionsTracer") -> None:
+        # weak: avoids a tracer <-> contribution reference cycle (gh-714)
+        self._tracer: PositionsTracer = weakref.proxy(tracer)
+
+    @property
+    def field(self) -> str:
+        """The same field as the galaxy-bias term, as in the Limber RSD window.
+
+        With `use_Pcb=True` the growth rate is still that of the total
+        matter, not the (scale-dependent) one of cb.
+        """
+        return CB if self._tracer.use_Pcb else MATTER
+
+    def compute_kernel(self, z):
+        H = self._tracer.background.hubble_parameter(z, units="km/s/Mpc")
+        f = self._tracer.perturbations.growth_rate(z)
+        return self._tracer.dndz_with_systematics * (H * f / c_0)[None, :]
+
+
 class PositionsTracer:
     """Class to define the kernel for angular (galaxy) clustering."""
 
@@ -641,42 +758,64 @@ class PositionsTracer:
         nuisance_params: dict,
         include_rsd: bool = False,
         nl_bias_loop_computer: NonlinearBiasLoopComputer | None = None,
+        *,
+        use_Pcb: bool = False,
+        dndz_redshift_model: str = "shift_stretch",
+        dndz_modes: np.ndarray | None = None,
     ):
-        r"""
-        Initialize the class instance.
+        r"""Construct a tomographic photometric-position tracer.
 
-        ### This docstring should be checked. I replaced LinearPerturbations or NonLinearPerturbations with Perturbations as the type of perturbations in the parameters list doc.
+        ``dndz`` is expected to have shape ``(n_bin, len(z))``with
+        normalized distributions. If `dndz_redshift_model="shift_stretch"`
+        per-bin width transformations are applied before redshift shifts.
+        ``z`` must not contain zero; the window integrations assume a suitably sampled grid.
 
-        Parameters:
-          perturbations (Perturbations): An object from NonLinearPerturbations class
-          dndz (np.ndarray): A n-dimensional array representing the number density distribution of galaxies as a function of redshift.
-            It is expected to be normalised.
-          z (np.ndarray): A 1-dimensional array representing the redshift values corresponding to the `dndz` array.
-          galaxy_bias_model (str): One of `"per_bin"`, `"per_bin_int"`, `"poly"`
-            (`GalaxyBiasContribution`'s three linear models, read from
-            `nuisance_params["b1_photo_bin{i}"/"b1_photo_poly{i}"]`) or
-            `"nonlinear"` (`NonLinearGalaxyBiasContribution`, the standard
-            McDonald & Roy 2009 one-loop expansion plus a `bk2` counterterm -
-            requires `nl_bias_loop_computer`, and reads, per tomographic bin
-            `i` (`i = 0..dndz.shape[0]-1`),
-            `nuisance_params["b1_photo_nl_bin{i}"/"b2_photo_nl_bin{i}"/
-            "bs2_photo_nl_bin{i}"/"b3nl_photo_nl_bin{i}"/"bk2_photo_nl_bin{i}"]`,
-            each defaulting to the value that drops it from the expansion -
-            see `NonLinearGalaxyBiasContribution`'s docstring for what it
-            does and does not support).
-          nuisance_params (dict): A dictionary containing additional parameters that are not directly related to the cosmological model but may affect the observations.
-          nl_bias_loop_computer: required when `galaxy_bias_model="nonlinear"`
-            (raises `ValueError` if omitted) - `NonLinearGalaxyBiasContribution`'s
-            one-loop kernel backend. Pass
-            `PBJNonlinearBiasLoopComputer(perturbations)` for real
-            FAST-PT-computed kernels, or any other object with the same
-            `.compute(name)` interface. Passing this with any
-            `galaxy_bias_model` other than `"nonlinear"` raises `ValueError`.
+        Args:
+            perturbations: Backend providing the background and perturbation
+                quantities required by this tracer.
+            dndz: Normalized tomographic redshift distributions, shape
+                ``(n_bin, len(z))``.
+            z: One-dimensional redshift grid matching the second axis of
+                ``dndz``.
+            galaxy_bias_model: ``"per_bin"`` uses constant per-bin
+                ``b1_photo_bin{i}``; ``"per_bin_int"`` interpolates those
+                values between each distribution's peak; ``"poly"`` uses
+                ``b1_photo_poly0`` through ``b1_photo_poly3``; ``"nonlinear"``
+                selects the one-loop bias contribution and requires
+                ``nl_bias_loop_computer``. Linear bias defaults to 1.0;
+                nonlinear ``b1`` defaults to 1.0 and ``b2``, ``bs2``,
+                ``b3nl``, and ``bk2`` default to 0.0. Bias nuisance bin
+                indices are zero-based.
+            nuisance_params: Mapping containing required one-based
+                ``dz_pos_{i+1}``, ``width_pos_{i+1}``, and
+                ``magnification_bias_{i+1}`` values, plus optional bias
+                parameters described above.
+            include_rsd: Whether to include the linear photo-RSD window in
+                legacy ``AngularTwoPoint`` calculations. The generalized
+                contribution engine does not support RSD.
+            nl_bias_loop_computer: Required for ``galaxy_bias_model="nonlinear"``
+                and must implement ``compute(name)``. Supplying it for another
+                model, or omitting it for nonlinear bias, raises ``ValueError``.
+            use_Pcb (bool): Keyword-only. A flag indicating whether to use
+                the power spectrum of cold dark matter + baryons (no neutrinos).
+                Must be a Python `bool` (raises `TypeError` otherwise).
+                Not supported with `galaxy_bias_model="nonlinear"` (raises `NotImplementedError`)
+            dndz_redshift_model: Redshift-distribution systematic model.
+                `"shift_stretch"` applies the existing per-bin shifts and widths;
+                `"modes"` applies the supplied redshift modes.
+            dndz_modes: Fixed redshift modes, required when
+                `dndz_redshift_model="modes"`. Expected shape is `(n_modes, n_bin, len(z))`.
+                Their amplitudes are read from `nuisance_params`: `dndz_mode_pos_{k+1}`.
+
+        Raises:
+            ValueError: If ``z`` contains zero, or
+                ``dndz_redshift_model`` is unknown, or the nonlinear
+                loop-computer argument is inconsistent with the bias model,
+                or the modes are missing or have an invalid shape.
         """
-        if 0.0 in z:
-            raise ValueError(
-                "One of the z array elements is equal to zero, breaking Limber integration."
-            )
+        if not isinstance(use_Pcb, bool):
+            raise TypeError(f"use_Pcb must be a bool, got {type(use_Pcb).__name__}.")
+        check_nonzero_redshifts(z)
         self.perturbations = perturbations
         self.background = self.perturbations.background
         self.z = z
@@ -684,17 +823,20 @@ class PositionsTracer:
         self.prefact_toggle = 0
 
         self.nuisance_params = nuisance_params
-        self.dz_pos_i = [
-            self.nuisance_params[f"dz_pos_{i + 1}"] for i in range(dndz.shape[0])
-        ]
-        self.width_pos_i = [
-            self.nuisance_params[f"width_pos_{i + 1}"] for i in range(dndz.shape[0])
-        ]
         self.dndz = dndz
-        # Correct dndz for width_pos
-        self.dndz_stretched = stretch_dndz_jax(dndz, z, self.width_pos_i)
-        # Correct dndz for dz_pos
-        self.dndz_shifted = shift_dndz_jax(self.dndz_stretched, z, self.dz_pos_i)
+
+        self.dndz_with_systematics = apply_dndz_systematics(
+            dndz,
+            z,
+            nuisance_params,
+            prefix="pos",
+            model=dndz_redshift_model,
+            modes=dndz_modes,
+        )
+
+        # Backward compatibility
+        self.dndz_shifted = self.dndz_with_systematics
+
         self.flags = {"galaxy_bias_model": galaxy_bias_model}
         self.n_z_bins = dndz.shape[0]
         self.magnification_bias = [
@@ -702,6 +844,7 @@ class PositionsTracer:
             for i in range(dndz.shape[0])
         ]
         self.include_rsd = include_rsd
+        self.use_Pcb = use_Pcb
 
         # Using dict.get so I can provide a default since lax has to compile every branch of the conditional
         def per_bin_case():
@@ -752,6 +895,13 @@ class PositionsTracer:
                     "NonLinearGalaxyBiasContribution has no illustrative "
                     "default."
                 )
+            if use_Pcb:
+                raise NotImplementedError(
+                    "galaxy_bias_model='nonlinear' does not support "
+                    "use_Pcb=True yet: NonLinearGalaxyBiasContribution's "
+                    "tree-level, k^2 counterterm and one-loop terms are all "
+                    "built from the total matter power spectrum."
+                )
 
             def nlbias_bin_array(prefix, default):
                 return np.asarray(
@@ -778,19 +928,23 @@ class PositionsTracer:
                     "galaxy_bias_model='nonlinear' (got "
                     f"galaxy_bias_model={galaxy_bias_model!r})."
                 )
-            conditions = np.array(
-                [
-                    self.flags["galaxy_bias_model"] == "per_bin",
-                    self.flags["galaxy_bias_model"] == "per_bin_int",
-                    self.flags["galaxy_bias_model"] == "poly",
-                ]
-            )
-            index = np.argwhere(conditions, size=1).squeeze()
-
-            self.bias_array = [per_bin_case, per_bin_int_case, poly_case][index]()
+            # Plain Python dispatch on the static model string: a `jnp`-computed
+            # index would be a tracer under `jax.jit` and can't index a list.
+            bias_cases = {
+                "per_bin": per_bin_case,
+                "per_bin_int": per_bin_int_case,
+                "poly": poly_case,
+            }
+            if galaxy_bias_model not in bias_cases:
+                raise ValueError(
+                    f"Unknown galaxy_bias_model {galaxy_bias_model!r}; expected "
+                    f"one of {sorted(bias_cases) + ['nonlinear']}."
+                )
+            self.bias_array = bias_cases[galaxy_bias_model]()
             self.bias = GalaxyBiasContribution(self)
 
         self.magnification = MagnificationContribution(self)
+        self.rsd = RSDContribution(self) if include_rsd else None
 
     def get_contributions(self):
         """Return this tracer's window as its separable Contribution terms.
@@ -803,26 +957,43 @@ class PositionsTracer:
         """
         return (self.bias, self.magnification)
 
-    def get_window_positions(self, z) -> np.ndarray:
-        r"""Galaxy Positions window function.
+    def get_nonlimber_contributions(self):
+        """Return the contributions entering the beyond-Limber integral.
 
-        Implements the galaxy clustering photometric window function.
-
-        $$
-            W_i^G(z) = \frac{n_i(z)}{\bar{n_i}}\frac{H(z)}{c}\\
-        $$
-
-        Parameters:
-          z (numpy.ndarray|float): Redshift at which to evaluate distribution (array of `float` or `float`)
+        Same as `get_contributions()`, plus `self.rsd` when the tracer was
+        built with `include_rsd=True`. Kept separate from
+        `get_contributions()` so `get_window()` and the Limber computation
+        are untouched.
 
         Returns:
-          window_positions (numpy.ndarray): Window function for angular photometric galaxy clustering
+          contributions (tuple): `(bias, magnification)` or
+            `(bias, magnification, rsd)`.
+        """
+        if self.rsd is None:
+            return self.get_contributions()
+        return (*self.get_contributions(), self.rsd)
+
+    def get_window_positions(self, z) -> np.ndarray:
+        r"""Return the bias-weighted positions kernel at redshifts ``z``.
+
+        For each bin the kernel is ``b_i(z) * dndz_with_systematics_i(z) * H(z)/c``.
+        The bias is constant per bin for ``per_bin`` and redshift-dependent
+        for ``per_bin_int`` and ``poly``. In nonlinear mode this window is a
+        diagnostic using the linear ``b1`` component; the full spectrum is
+        formed by the generalized contribution engine.
+
+        Args:
+            z (array_like): Redshift evaluation grid compatible with the tracer's
+                distributions.
+
+        Returns an array with one row per tomographic bin and one column per
+        redshift.
         """
 
         def per_bin_case():
             window = (
                 self.bias_array[: self.n_z_bins, None]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / c_0
             )
@@ -831,23 +1002,16 @@ class PositionsTracer:
         def z_func_case():
             window = (
                 self.bias_array[None, :]
-                * self.dndz_shifted
+                * self.dndz_with_systematics
                 * self.perturbations.background.hubble_parameter(z)
                 / c_0
             )
             return window
 
-        conditions = np.array(
-            [
-                self.flags["galaxy_bias_model"] == "per_bin",
-                self.flags["galaxy_bias_model"] in ["per_bin_int", "poly"],
-            ]
-        )
-        index = np.argwhere(conditions, size=1).squeeze()
-
-        window_positions = [per_bin_case, z_func_case][index]()
-
-        return window_positions
+        # Static Python branch (see `__init__`), safe under `jax.jit`.
+        if self.flags["galaxy_bias_model"] == "per_bin":
+            return per_bin_case()
+        return z_func_case()
 
     def get_window_rsd(self, ells, H, f, chi) -> np.ndarray:
         r"""
@@ -860,8 +1024,8 @@ class PositionsTracer:
         W^{\rm RSD}_i(\ell,z)
         =
         A_\ell\,S_i(z)
-        +B_\ell\,S_i\!\left(z_{-2}(\ell,z)\right)
-        +C_\ell\,S_i\!\left(z_{+2}(\ell,z)\right),
+        +B_\ell\,S_i\!\left(z_{-1}(\ell,z)\right)
+        +C_\ell\,S_i\!\left(z_{+1}(\ell,z)\right),
         $$
 
         with
@@ -869,49 +1033,48 @@ class PositionsTracer:
         S_i(z)=\frac{H(z)\,f(z)}{c}\,n_i(z),
         $$
 
-        and the shifted redshifts defined implicitly via comoving distance (here :math:`\chi \equiv r`):
+        and shifted distances defined by the ``_alpha_coeffs`` factors:
         $$
-        \chi\!\left(z_m(\ell,z)\right)=
-        \frac{\ell+m+\tfrac12}{\ell+\tfrac12}\,\chi(z),
-        \qquad m\in\{-2,+2\}.
+        f_{K,-}=\frac{2\ell-3}{2\ell+1}f_K(z),\qquad
+        f_{K,+}=\frac{2\ell+5}{2\ell+1}f_K(z).
         $$
 
-        The coefficients are
+        The coefficients match ``_L_coeffs`` and are also used for $K \neq 0$,
+        as in the CLASS Limber RSD transfer (``transfer_limber``). Multipoles
+        below 2 are set to zero, and shifted-distance queries outside the
+        tabulated grid contribute zero.
         $$
         A_\ell=\frac{2\ell^2+2\ell-1}{(2\ell-1)(2\ell+3)},\quad
-        B_\ell=-\frac{\ell(\ell-1)}{(2\ell-1)(2\ell+1)},\quad
-        C_\ell=-\frac{(\ell+1)(\ell+2)}{(2\ell+1)(2\ell+3)}.
+        B_\ell=-\frac{\ell(\ell-1)}{(2\ell-1)\sqrt{(2\ell-3)(2\ell+1)}},\quad
+        C_\ell=-\frac{(\ell+1)(\ell+2)}{(2\ell+3)\sqrt{(2\ell+1)(2\ell+5)}}.
         $$
 
         Notes
         -----
-        - `chi` is used purely as an interpolation coordinate so `get_photo_rsd` can evaluate
+        - `f_K(chi)` is used purely as an interpolation coordinate so `get_photo_rsd` can evaluate
           the shifted arguments efficiently.
-
         Parameters
         ----------
         ells : array_like
             Multipoles ell.
         H, f : array_like
-            H(z) and growth rate f(z), sampled on the same z-grid as `self.dndz_shifted`.
+            H(z) and growth rate f(z), sampled on the same z-grid as `self.dndz_with_systematics`.
         chi : array_like
             Comoving distance χ(z)=r(z), sampled on the same z-grid.
 
         Returns
         -------
         ndarray
-            The RSD window sampled on the z-grid (shape as returned by `get_photo_rsd`).
+            The RSD window with shape ``(len(ells), n_bin, len(chi))``.
         """
         # S_i(z) = H(z) f(z) n_i(z) / c
-        S = (H[None, :] * f[None, :] / c_0) * self.dndz_shifted
-        return get_photo_rsd(ells, chi, S)
+        S = (H[None, :] * f[None, :] / c_0) * self.dndz_with_systematics
+        Ok, H0 = self.background.Omega_k0, self.background.H0
+        return get_photo_rsd(ells, transverse_distance(chi, Ok, H0), S)
 
     def get_magnification_efficiency(self, z):
         r"""
-        Compute the magnification efficiency kernel for each redshift bin.
-
-        This function calculates the geometric lensing kernel W(χ), which weights the contribution
-        of matter at different redshifts to the weak lensing signal, for a given redshift grid `z`.
+        Compute magnification efficiency for each bin from shifted ``dndz``.
 
         Parameters:
           z (np.ndarray): 1D array of redshift values (must be evenly spaced). Used to compute comoving distances
@@ -925,40 +1088,38 @@ class PositionsTracer:
         -----
         - Assumes `z` is evenly spaced; spacing is inferred as `z[1] - z[0]`.
         - Uses a precomputed Simpson rule weight matrix (`cached_stacked_simpson`) for integration.
-        - `self.dndz` is expected to have shape (N_bins, len(z)) and be normalized.
+        - `self.dndz_with_systematics` has shape ``(n_bin, len(z))``.
         - Efficiency is evaluated using `np.einsum`.
         """
         dz = z[1] - z[0]  # assuming equispaced!
         rz = self.background.comoving_distance(z)
-        rzrz = 1 - np.outer(rz, 1 / rz)
+        Ok, H0 = self.background.Omega_k0, self.background.H0
+        rzrz = (
+            transverse_distance(rz[None, :] - rz[:, None], Ok, H0)
+            / transverse_distance(rz, Ok, H0)[None, :]
+        )
         w_matrix = cached_stacked_simpson(len(z))
-        result = np.einsum("ik, jk, jk->ij", self.dndz_shifted, rzrz, w_matrix) * dz
+        result = (
+            np.einsum("ik, jk, jk->ij", self.dndz_with_systematics, rzrz, w_matrix) * dz
+        )
         return result
 
     def get_window_magnification(self, z):
-        r"""Magnification photometric galaxy kernel.
+        r"""Return the magnification-bias contribution to the positions window.
 
-        Calculates the weak lensing shear kernel for a given tomographic bin
-        distribution.
-        Uses broadcasting to compute a 2D-array of integrands and then applies
-        `np.trapz` on the array along one axis.
+        The geometric efficiency is evaluated on the supplied redshift grid
+        using the shifted source distribution and Simpson weights; its
+        distance-ratio factor is ``f_K(chi(z_source) - chi(z_lens)) /
+        f_K(chi(z_source))``. The
+        resulting efficiency is multiplied by the usual matter-lensing
+        prefactor and the per-bin ``magnification_bias`` value.
 
-        $$
-            W_{i}^{\gamma}(\ell, z, k) =
-            \frac{3}{2}\left ( \frac{H_0}{c}\right )^2
-            \Omega_{{\rm m},0} b_{\rm mag, i} (1 + z)
-            f_K\left[\tilde{r}(z)\right]
-            \int_{z}^{z_{\rm max}}{{\rm d}z^{\prime} n_{i}^{\rm L}(z^{\prime})
-            \frac{f_K\left[\tilde{r}(z^{\prime}) - \tilde{r}(z)\right]}
-            {f_K\left[\tilde{r}(z^{\prime})\right]}}\\
-        $$
+        Args:
+          z (array_like): One-dimensional, evenly spaced redshift evaluation grid.
 
-        Parameters:
-          z (numpy.ndarray): Redshift at which weight is evaluated (array of `float`).
-
-        Returns:
-          (numpy.ndarray): 1-D Numpy array of shear kernel values for specified bin
-            at specified scale for the redshifts defined in z
+        The returned two-dimensional kernel has one row per bin and one
+        column per redshift; each bin is multiplied by its
+        ``magnification_bias_{i+1}`` nuisance parameter.
         """
         Omega_m0 = self.background.Omega_m(0.0)
         factor = (
@@ -967,26 +1128,31 @@ class PositionsTracer:
             * (self.background.H0 / c_0) ** 2
             * Omega_m0
             * (1 + z)
-            * self.background.comoving_distance(z)
+            * transverse_distance(
+                self.background.comoving_distance(z),
+                self.background.Omega_k0,
+                self.background.H0,
+            )
         )
         efficiency = self.get_magnification_efficiency(z)
+        # MG lensing modification Sigma(z); unity for GR / LCDM perturbations.
+        Sigma = getattr(self.perturbations, "Sigma", unit_sigma)(z)
         return (
             np.einsum("ij, j->ij", efficiency, factor)
             * np.array(self.magnification_bias)[:, None]
+            * Sigma[np.newaxis, :]
         )
 
     def get_window(self, z) -> np.ndarray:
         """
-        Compute the angular photometric galaxy clustering window function.
+        Sum the bias and magnification contribution kernels.
 
-        This function combines the galaxy clustering window and the magnification
-        bias window to produce the final window function.
+        Args:
+          z (array_like): Redshift evaluation grid.
 
-        Parameters:
-          z (float): Redshift at which window kernel is being evaluated
-
-        Returns:
-          window (np.ndarray):
+        Returns an array with one row per bin and one column per redshift. In
+        nonlinear-bias mode this is diagnostic; the generalized engine forms
+        the full bias spectrum from contribution terms.
         """
         window = sum(c.compute_kernel(z) for c in self.get_contributions())
         return window

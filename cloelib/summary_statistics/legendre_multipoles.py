@@ -4,8 +4,8 @@
 from cloelib.cosmology.cosmology import Background
 from cloelib.observables.spectro.spectro import SpectroPower
 from cloelib.summary_statistics.APDistortion import APDistortion
-from cloelib.auxiliary.math_utils import legendre
-from cloelib.auxiliary.fftlog import fftlog
+from cloelib.utils.math_functions import legendre
+from cloelib.utils.fftlog import fftlog
 
 # General imports
 import functools
@@ -152,7 +152,19 @@ class LegendreMultipoles:
             spectro_power.background, background_fiducial, h_units
         )
 
-        self.mu_grid, self.mu_weights = np.polynomial.legendre.leggauss(10)
+        self.use_noise_int_damping = (
+            "fnoise" in parameters or "sigmaz_noise" in parameters
+        )
+        if self.use_noise_int_damping and not (
+            "fnoise" in parameters and "sigmaz_noise" in parameters
+        ):
+            raise ValueError(
+                "The noise-interloper damping requires both 'fnoise' and 'sigmaz_noise'"
+            )
+        # Denser grid to properly sample the sharp secondary peak, if present
+        self.mu_grid, self.mu_weights = np.polynomial.legendre.leggauss(
+            20 if self.use_noise_int_damping else 10
+        )
         self.mu_grid = 0.5 * (self.mu_grid + 1.0)
         self.mu_weights *= 0.5
 
@@ -226,24 +238,45 @@ class LegendreMultipoles:
     def _damping_function(self, k: np.ndarray, mu: np.ndarray) -> np.ndarray:
         r"""Damping function due to GCsp redshift uncertainty.
 
+        If ``fnoise`` and ``sigmaz_noise`` are given, the extended tails of the
+        redshift-error distribution due to noise interlopers are included and
+        the full model reads
+
+        .. math::
+            D = \left[G(\sigma_z) + \frac{1 - f_{\rm corr}}{f_{\rm corr}}
+                \, f_{\rm noise}\, G(\sigma_{z,\rm noise})\right]^2,
+            \qquad G(\sigma) = \exp\left[-\frac{1}{2}\left(\frac{k\mu\,c\,\sigma}
+                {H_{\rm fid}(z)}\right)^2\right],
+
+        where :math:`f_{\rm noise}` is the fraction of the interlopers whose redshift
+        errors populate the tails. Otherwise :math:`f_{\rm noise} = 0`, i.e. the
+        Gaussian damping :math:`D = G(\sigma_z)^2`.
+
         Parameters
         ----------
         k: np.ndarray
             Wavenumber
         mu: np.ndarray
             Angle (cosinus) to the line of sight
+
         Returns
         -------
         damping_function: np.ndarray
             Damping function due to GCsp redshift uncertainty
         """
-        sigma_z = self.parameters["sigmaz"]
-        sigma_r = (
-            299792.458
-            * sigma_z
-            / self.background_fiducial.hubble_parameter(self.redshift)
+        hubble_dist = 299792.458 / self.background_fiducial.hubble_parameter(
+            self.redshift
         )
-        return np.exp(-(k**2) * mu**2 * sigma_r**2)
+        sigma_r = hubble_dist * self.parameters["sigmaz"]
+        if not self.use_noise_int_damping:
+            return np.exp(-(k**2) * mu**2 * sigma_r**2)
+        sigma_r_noise = hubble_dist * self.parameters["sigmaz_noise"]
+        fcorr = self.parameters["fcorr"]
+        weight = (1.0 - fcorr) / fcorr * self.parameters["fnoise"]
+        kmu2 = 0.5 * (k * mu) ** 2
+        return (
+            np.exp(-kmu2 * sigma_r**2) + weight * np.exp(-kmu2 * sigma_r_noise**2)
+        ) ** 2
 
     def _Pk2d_noise(self, k: np.ndarray, mu: np.ndarray) -> np.ndarray:
         r"""2D power spectrum from expansion of stochastic field.
@@ -327,9 +360,9 @@ class LegendreMultipoles:
         Pk2d_tot: np.ndarray
             Total 2D power spectrum (including RSD, systematics, and noise)
         """
-        return self.spectro_power.Pk2d_rsd(k, mu) * self._damping_function(k, mu) * (
-            1.0 - self.parameters["fout"]
-        ) ** 2 + self._Pk2d_noise(k, mu)
+        return self.spectro_power.Pk2d_rsd(k, mu) * self._damping_function(
+            k, mu
+        ) * self.parameters["fcorr"] ** 2 + self._Pk2d_noise(k, mu)
 
     def _Pk2d_term_tot(
         self, k: np.ndarray, mu: np.ndarray, term_list: list
@@ -352,7 +385,7 @@ class LegendreMultipoles:
         return (
             self.spectro_power.Pk2d_term_rsd(k, mu, term_list=term_list)
             * self._damping_function(k, mu)
-            * (1.0 - self.parameters["fout"]) ** 2
+            * self.parameters["fcorr"] ** 2
         )
 
     @format_output("PK_multipoles")

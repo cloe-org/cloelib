@@ -1,8 +1,8 @@
 """Implementation of Background and Perturbation cosmology for binned equation of state of dark energy."""
 
 # cloelib imports
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
-from cloelib.auxiliary.extrapolator import extend_spectra
+from cloelib.utils.constants import SPEED_OF_LIGHT
+from cloelib.utils.extrapolator import extend_spectra
 from cloelib.cosmology.cosmology import (
     GriddedPerturbations,
     WithDarkEnergyGrowthSplines,

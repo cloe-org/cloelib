@@ -78,7 +78,7 @@ Several optional dependencies enhance **cloelib** capabilities:
 - **`tensorflow`** – Needed for certain emulator backends (i.e: `HMCode2020emu`)
 - **`baccoemu`** – Required for BACCOemu nonlinear and baryonic perturbations
 - **`FlamingoBaryonResponseEmulator`** – Required for FLAMINGO baryonic suppression
-- **`BCemu`** – Required for BCemu baryonic suppression
+- **`BCemu`** (>= 2.1.0) – Required for BCemu baryonic suppression
 
 These are not included in the default installation but can be installed as shown below.
 

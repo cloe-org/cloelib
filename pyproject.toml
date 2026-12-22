@@ -48,7 +48,7 @@ emantis = ["emantis>=1.2.1"]
 pbjcosmo = ["pbjcosmo"]
 fastpt = ["fast-pt"]
 FlamingoBaryonResponseEmulator = ["FlamingoBaryonResponseEmulator"]
-BCemu = ["BCemu"]
+BCemu = ["BCemu>=2.1.0"]
 
 mgclassy = ["mgclassy==2.9.4.5"]
 

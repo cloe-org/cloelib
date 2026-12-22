@@ -118,9 +118,10 @@ def test_spectrum_is_suppressed(bcemu, linear):
 
 
 def test_redshift_evolution(linear):
-    """nu_Mc > 0 lowers log10Mc at z > 0, i.e. weakens the suppression."""
+    """nu_Mc > 0 lowers log10Mc at z > 0, i.e. weakens the suppression. (nu_Mc =
+    0.05 keeps log10Mc inside the training range up to z = 2: no clipping.)"""
     base = _build(linear, **PARS[3])
-    evolved = _build(linear, **PARS[3], nu_Mc=0.5)
+    evolved = _build(linear, **PARS[3], nu_Mc=0.05)
     np.testing.assert_allclose(
         base.baryonic_suppression([0.0], [5.0]),
         evolved.baryonic_suppression([0.0], [5.0]),
@@ -132,14 +133,22 @@ def test_redshift_evolution(linear):
 
 
 def test_state_does_not_leak_between_instances(linear):
-    """BCemu keeps parameters on its (cached) instance; each build must reset them."""
-    first = _build(linear, **PARS[3], nu_Mc=0.5)
+    """The BCemu instance is cached and shared: a build with nu_Mc must not change
+    a later build without it, which must still equal a separate BCemu instance."""
+    import BCemu
+    from cloelib.cosmology.BCemu_cosmology import _BCEMU_K, _MODELS
+
+    first = _build(linear, **PARS[3], nu_Mc=0.05)
     again = _build(linear, **PARS[3])
-    fresh = _build(linear, **PARS[3])
+    k = np.asarray(_BCEMU_K)[5:-5]
+    separate = getattr(BCemu, _MODELS[3][0])(verbose=False)
+    ref = separate.get_boost(1.0, dict(PARS[3]), k, fb=again.fb)
     np.testing.assert_allclose(
-        again.baryonic_suppression(ZS, [5.0]), fresh.baryonic_suppression(ZS, [5.0])
+        again.baryonic_suppression([1.0], k, k_hunit=True)[0], ref, rtol=1e-6
     )
-    assert first.n_params == again.n_params
+    assert not np.allclose(
+        first.baryonic_suppression([1.0], k, k_hunit=True)[0], ref, rtol=1e-6
+    )
 
 
 def test_extrapolation_options(linear):
@@ -160,6 +169,7 @@ def test_extrapolation_options(linear):
         (dict(log10Mc=13.0, thej=4.0), "exactly one of its models"),
         (dict(log10Mc=13.0, n_params=3), "exactly one of its models"),
         (dict(log10Mc=16.0), "training box"),
+        (dict(**PARS[3], nu_mu=0.3), "nu_mu"),
         (dict(log10Mc=13.0, k_extrapolation="spline"), "k_extrapolation"),
     ],
 )

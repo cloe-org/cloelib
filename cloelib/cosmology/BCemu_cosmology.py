@@ -26,7 +26,9 @@ model      free baryonification parameters                          fixed by BCe
 
 Each parameter may evolve with redshift as ``p(z) = p (1 + z)^(-nu_p)`` (BCemu's
 native ``nu_Mc, nu_mu, nu_thej, nu_gamma, nu_delta, nu_eta, nu_deta``; all zero,
-i.e. redshift independent, by default). The baryon fraction ``fb = Omega_b /
+i.e. redshift independent, by default). Only the parameters that are free in the
+chosen model can evolve: a non-zero ``nu_*`` for a parameter that the model fixes
+raises a ``ValueError``. The baryon fraction ``fb = Omega_b /
 Omega_m`` is taken from the background.
 
 ## Ranges
@@ -41,13 +43,14 @@ BCemu is trained at z = 0, 0.5, 1, 1.5, 2 and 0.034 <= k <= 12.5 h/Mpc:
   extended with a power law in k (``"power_law"``).
 
 Parameters outside the training box, including a derived ``fb`` outside
-[0.10, 0.25], raise a ``ValueError`` (BCemu itself raises a bare
-``AssertionError``).
+[0.10, 0.25], raise a ``ValueError``. An evolved parameter that leaves the
+training range at some redshift is clipped to it by BCemu, with a ``UserWarning``.
 
 ## Notes
+- Requires BCemu >= 2.1.0 (numpy emulators, no ``smt``/``pyDOE2``; no state kept
+  between calls; checks of the ``nu_*`` of fixed parameters).
 - The BCemu emulators are expensive to load, so one instance per model is
-  created on first use and reused; the per-call state BCemu keeps on the
-  instance (parameters, redshift evolution, ``fb``) is reset on every call.
+  created on first use and reused.
 """
 
 # General imports
@@ -156,8 +159,8 @@ class BCemuBaryonBoostMixin(BaryonBoostMixin):
             ``log10Mc`` alone (1-param model), with ``thej`` and ``deta``
             (3-param model), or all seven (7-param model).
         nu_Mc, nu_mu, nu_thej, nu_gamma, nu_delta, nu_eta, nu_deta:
-            Redshift evolution, ``p(z) = p (1 + z)^(-nu_p)``. Only those of the
-            free parameters of the chosen model are meaningful.
+            Redshift evolution, ``p(z) = p (1 + z)^(-nu_p)``. Must be 0 for the
+            parameters that the chosen model fixes.
         n_params:
             Force the 1-, 3- or 7-parameter model instead of inferring it.
         k_extrapolation:
@@ -171,8 +174,9 @@ class BCemuBaryonBoostMixin(BaryonBoostMixin):
         ------
         ValueError
             If the parameters do not match a BCemu model, if an extrapolation
-            option is unknown, or if a parameter (or ``fb = Omega_b/Omega_m``)
-            is outside the BCemu training box.
+            option is unknown, if a ``nu_*`` of a parameter fixed by the model
+            is not 0, or if a parameter (or ``fb = Omega_b/Omega_m``) is outside
+            the BCemu training box.
         """
         given = {
             name: value
@@ -240,9 +244,9 @@ class BCemuBaryonBoostMixin(BaryonBoostMixin):
         """S(z_node, k) at the BCemu training redshifts, k in h/Mpc."""
         emulator = _bcemu_instance(self.n_params)
         try:
-            # BCemu updates its instance with the dict it is given, so every
-            # parameter and every redshift-evolution term is passed explicitly
-            # on each call: anything omitted would keep the previous call's value.
+            # Every parameter and redshift-evolution term is passed on each call
+            # (BCemu >= 2.1.0 keeps nothing between calls, and rejects a non-zero
+            # nu_* of a parameter the model fixes with a ValueError).
             return np.array(
                 [
                     emulator.get_boost(

@@ -640,16 +640,14 @@ class EE3LinearPerturbations:
                 redshift. Default ``DEFAULT_DELTA_LN_Z``; accuracy: the EuclidEmulator
                 section of ``docs/code_structure/perturbations.md``. The growth
                 factors are always emulated directly at the redshifts they are asked
-                for.
+                for, and the growth rates by finite differences in ln a around
+                each redshift (``EE3_GROWTH_RATE_DLNA``).
         """
         assert background.Omega_k0 == 0, "Non flat geometries not supported"
         self.emu = _ee3()
         self.background = background
         self.params_emu = _ee3_params(background)
         self.z_max_theory = _ee3_theory_z_max(self.emu)
-        # Grid of the ln a spline the growth rates are differentiated on: the
-        # requested redshifts (the growth net is evaluated there directly).
-        self._z_growth = np.unique(np.asarray(redshifts, dtype=float))
         h = self.background.h
 
         # All redshifts in one network pass per spectrum.
@@ -768,15 +766,11 @@ class EE3LinearPerturbations:
             raise ValueError(
                 "The EE3 growth rate is scale dependent: `ks` must be provided."
             )
-        return _growth_rate_from_growth_factor(
-            self.growth_factor, self._z_growth, zs, ks
-        )
+        return _growth_rate_finite_difference(self.growth_factor, zs, ks)
 
     def growth_rate_cb(self, zs, ks) -> np.ndarray:
         r"""Cold linear growth rate $f_{cb} = d\ln D_{cb} / d\ln a$, shape (nz, nk)."""
-        return _growth_rate_from_growth_factor(
-            self.growth_factor_cb, self._z_growth, zs, ks
-        )
+        return _growth_rate_finite_difference(self.growth_factor_cb, zs, ks)
 
     def sigma8_0(self) -> float:
         """Total-matter linear sigma8 at z = 0 (exact top-hat quadrature in EE3)."""
@@ -872,15 +866,42 @@ class EE3HMcodePerturbations(_BoostedPerturbations):
         ) * self.linearperturbations.matter_power_spectrum(zs, ks)
 
 
-def _growth_rate_from_growth_factor(growth_factor, z_grid, zs, ks) -> np.ndarray:
-    r"""Compute $f = d\ln D / d\ln a$ from a growth factor $D(z, k)$.
+#: Step in ln a of the finite differences that give the EE3 growth rates. Smallest
+#: error with the default float32 networks: smaller steps amplify their round-off,
+#: larger ones the truncation error (worst at z = 0, where the stencil is
+#: one-sided). See the EuclidEmulator section of docs/code_structure/perturbations.md.
+EE3_GROWTH_RATE_DLNA = 0.01
 
-    Cubic spline in $\ln a$ over the perturbations' own redshift grid, evaluated
-    at `zs` (same scheme as the BACCOemu backend).
+# Fourth-order stencils for d/dx: (offsets in steps, weights).
+_FD_CENTRAL = (np.array([-2, -1, 1, 2]), np.array([1.0, -8.0, 8.0, -1.0]) / 12.0)
+_FD_ONE_SIDED = (
+    np.array([0, -1, -2, -3, -4]),
+    np.array([25.0, -48.0, 36.0, -16.0, 3.0]) / 12.0,
+)
+
+
+def _growth_rate_finite_difference(
+    growth_factor, zs, ks, step: float = EE3_GROWTH_RATE_DLNA
+) -> np.ndarray:
+    r"""Growth rate $f = d\ln D / d\ln a$ of a growth factor $D(z, k)$, shape (nz, nk).
+
+    Fourth-order finite differences of $\ln D$ in $\ln a$, with step `step`, at
+    each redshift: central, or one-sided towards higher redshift where the central
+    stencil would reach z < 0 (the emulator starts at z = 0). The growth factor is
+    evaluated once, for all stencil points. Each redshift needs only itself, so
+    the result does not depend on the redshift grid of the perturbations, and a
+    single redshift works.
     """
-    z_sorted = np.sort(np.asarray(z_grid))
-    growth = growth_factor(z_sorted, ks)
-    cs = interpolate.CubicSpline(
-        np.log(1 / (1 + z_sorted))[::-1], np.log(growth)[::-1], axis=0
+    zs = np.atleast_1d(np.asarray(zs, dtype=float))
+    ln_a = -np.log1p(zs)
+    stencils = [_FD_CENTRAL if lna + 2 * step <= 0.0 else _FD_ONE_SIDED for lna in ln_a]
+    z_all = np.concatenate(
+        [np.expm1(-(lna + off * step)) for lna, (off, _) in zip(ln_a, stencils)]
     )
-    return cs(np.log(1 / (1 + np.atleast_1d(zs))), 1)
+    ln_growth = np.log(growth_factor(z_all, ks))
+    out = np.empty((zs.size, ln_growth.shape[1]))
+    i = 0
+    for j, (off, weights) in enumerate(stencils):
+        out[j] = weights @ ln_growth[i : i + off.size] / step
+        i += off.size
+    return out

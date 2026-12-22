@@ -191,6 +191,30 @@ def test_growth_rate(ee3):
 
 
 @requires_ee3
+@pytest.mark.parametrize("z0", [0.0, 1.3])
+def test_growth_rate_does_not_depend_on_the_redshift_grid(z0):
+    """The EE3 growth rates are local finite differences in ln a: the same for a
+    single requested redshift (where a spline over the requested redshifts cannot
+    be built) as for a dense grid, and close to CAMB's."""
+    from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
+    from cloelib.cosmology.EE_cosmology import EE3LinearPerturbations
+
+    background = _background(0.06)
+    ks = np.array([1e-3, 0.1, 1.0])
+    one = EE3LinearPerturbations(background, redshifts=[z0])
+    dense = EE3LinearPerturbations(background, redshifts=np.linspace(0.0, 3.0, 50))
+    for method in ("growth_rate", "growth_rate_cb"):
+        f_one = getattr(one, method)([z0], ks)
+        # float32 networks: one and many redshifts are different batches (see
+        # test_single_redshift); the step in ln a, 0.01, turns ~1e-6 in D into ~1e-4.
+        np.testing.assert_allclose(f_one, getattr(dense, method)([z0], ks), rtol=5e-4)
+    camb = CAMBLinearPerturbations(background, np.array([z0]))
+    np.testing.assert_allclose(
+        one.growth_rate([z0], ks), camb.growth_rate([z0], ks), rtol=1e-2
+    )
+
+
+@requires_ee3
 def test_sigma8_close_to_camb():
     from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
     from cloelib.cosmology.EE_cosmology import EE3LinearPerturbations
@@ -788,7 +812,13 @@ def _single_redshift_cases():
 def test_single_redshift(build, delta, z0):
     """One requested redshift: no interpolation in z, the spectra at that redshift
     equal those of a table with a second redshift (where z0 is a node), and
-    asking for another redshift is a clear ValueError."""
+    asking for another redshift is a clear ValueError.
+
+    The tolerance is set by EuclidEmulator3's linear and HMcode networks, which run
+    in float32 by default (EE3_THEORY_PRECISION): one and two redshifts are
+    different batches, so the two tables can differ by a few float32 roundings of
+    log10 P (~1e-6 relative). A real error in the redshift handling would be orders
+    of magnitude larger."""
     background = _background(0.06)
     ks = np.logspace(-3, 0.5, 25)
     one = build(background, np.array([z0]), delta)
@@ -796,12 +826,12 @@ def test_single_redshift(build, delta, z0):
     np.testing.assert_allclose(
         one.matter_power_spectrum([z0], ks),
         two.matter_power_spectrum([z0], ks),
-        rtol=1e-6,
+        rtol=1e-5,
     )
     np.testing.assert_allclose(
         one.matter_power_spectrum_cb([z0], ks),
         two.matter_power_spectrum_cb([z0], ks),
-        rtol=1e-6,
+        rtol=1e-5,
     )
     with pytest.raises(ValueError, match="single redshift"):
         one.matter_power_spectrum([z0 + 0.2], ks)

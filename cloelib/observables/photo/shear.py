@@ -202,11 +202,8 @@ class PBJTATTLoopComputer:
     named `SpectrumRequest`s (and across `get_Cl` calls, as long as the
     k-grid doesn't change) instead of re-running FAST-PT per kernel name.
 
-    The `tatt_0_tE` kernel corrects a bug in fast-pt 4.1.1, whose `IA_ct`
-    returns the (13) part of `P_0tE` a factor 2 too large (see
-    `_kernels_for`). The correction is only verified for that version, which
-    `cloelib[fastpt]` pins; requesting `tatt_0_tE` with any other version
-    raises a `UserWarning`.
+    The `tatt_0_tE` kernel corrects a bug in fast-pt 4.1.1's `IA_ct` (see
+    `_kernels_for`); with any other fast-pt version it raises a `UserWarning`.
 
     Takes the *same* `perturbations` object you'd pass to `ShearTracer` -
     typically nonlinear (a halo model/emulator backend, for the tree-level
@@ -393,7 +390,6 @@ class PBJTATTLoopComputer:
         ``matter_pk`` and ``zs`` because the cached kernel depends only on k,
         and returns shape ``(len(ks),)``.
         """
-        # Only the velocity-shear models use the corrected P_0tE kernel.
         # Python shows this warning once per process, not on every call.
         fastpt_version = getattr(self._fpt, "__version__", "unknown")
         if name == "tatt_0_tE" and fastpt_version != self._FASTPT_VERIFIED_VERSION:
@@ -691,7 +687,7 @@ class TATTContribution(IntrinsicAlignmentContribution):
                 * d4
                 * _kernel("tatt_D_0E_E2")
             )
-            other_vs = getattr(other, "A_t", None) is not None
+            other_vs = other.A_t is not None
             if self.A_t is None and not other_vs:
                 return p_ii
 

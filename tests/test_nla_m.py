@@ -119,11 +119,11 @@ def test_ia_model_nla_m_builds_nla_m_contribution(cosmo_setup):
 
 
 def test_nla_m_rejects_tatt_loop_computer(cosmo_setup):
-    """`tatt_loop_computer` is only accepted with the TATT models (TATT,
-    TATT+VS, TATT+VS-D1, TATT-M). NLA-M needs no one-loop kernels, so passing
-    one raises, as it does for NLA. `_StubTATTLoopComputer` is the fake loop
-    computer the TATT/TATT-M tests use instead of the real FAST-PT one; any
-    non-None object would trigger the same error."""
+    """`tatt_loop_computer` is only accepted with the TATT models. NLA-M needs
+    no one-loop kernels, so passing one raises, as it does for NLA.
+    `_StubTATTLoopComputer` is the fake loop computer the TATT/TATT-M tests use
+    instead of the real FAST-PT one; any non-None object would trigger the same
+    error."""
     perturbations, z = cosmo_setup
     with pytest.raises(
         ValueError, match="tatt_loop_computer is only used when ia_model is"

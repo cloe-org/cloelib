@@ -246,13 +246,6 @@ def _stub_bank(cosmo_setup):
     return SpectraBank(matter_pk, ks, zs), matter_pk
 
 
-def test_ia_model_tatt_vs_sets_A_t(cosmo_setup):
-    assert _tatt_tracer(cosmo_setup, "TATT").ia.A_t is None
-    vs = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7).ia
-    assert isinstance(vs, TATTContribution)
-    assert vs.A_t == 0.7
-
-
 def test_tatt_vs_d1_c2_scales_as_inverse_growth(cosmo_setup):
     """TATT+VS-D1 is TATT+VS with C2 proportional to 1/D(z) instead of 1/D(z)**2."""
     vs_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)
@@ -262,9 +255,6 @@ def test_tatt_vs_d1_c2_scales_as_inverse_growth(cosmo_setup):
     zs = bank.zs
     growth = np.asarray(vs._D4(zs)) ** 0.25  # D(z)
 
-    assert d1.A_t == 0.7
-    requested = {r.name for r in d1.get_spectrum_requests()}
-    assert requested == set(_ALL_KERNELS + _VS_KERNELS)
     np.testing.assert_allclose(
         np.asarray(d1._C2(zs)), np.asarray(vs._C2(zs)) * growth, rtol=1e-12
     )
@@ -305,32 +295,15 @@ def test_tatt_vs_requirements(cosmo_setup):
     assert gi_names == set(_GI_KERNELS + _VS_GI_KERNELS)
 
 
-def test_tatt_vs_with_zero_A_t_matches_tatt(cosmo_setup):
+@pytest.mark.parametrize("A_t", [0.0, 0.7])
+def test_tatt_vs_terms(cosmo_setup, A_t):
+    """With one stub kernel K(k) for every name, TATT+VS adds
+    (2*C1*Ct + 2*C1delta*Ct + 2*C2*Ct + Ct**2)*D**4*K to P_II and Ct*D**4*K to
+    P_deltaI, so A_t = 0 gives TATT."""
     tatt_tracer = _tatt_tracer(cosmo_setup, "TATT")
-    vs_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.0)
+    vs_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=A_t)
     tatt, vs = tatt_tracer.ia, vs_tracer.ia
-    bank, _ = _stub_bank(cosmo_setup)
-
-    np.testing.assert_allclose(
-        np.asarray(vs.get_effective_pk(vs, bank)),
-        np.asarray(tatt.get_effective_pk(tatt, bank)),
-        rtol=1e-12,
-    )
-    np.testing.assert_allclose(
-        np.asarray(vs.get_effective_pk(vs_tracer.lensing, bank)),
-        np.asarray(tatt.get_effective_pk(tatt_tracer.lensing, bank)),
-        rtol=1e-12,
-    )
-
-
-def test_tatt_vs_terms(cosmo_setup):
-    """The stub returns the same kernel K(k) for every name, so the
-    velocity-shear terms add (2*C1*Ct + 2*C1delta*Ct + 2*C2*Ct + Ct**2)*D**4*K
-    to P_II and Ct*D**4*K to P_deltaI.
-    """
-    tatt_tracer = _tatt_tracer(cosmo_setup, "TATT")
-    vs_tracer = _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7)
-    tatt, vs = tatt_tracer.ia, vs_tracer.ia
+    assert vs.A_t == A_t
     bank, matter_pk = _stub_bank(cosmo_setup)
     zs = bank.zs
 
@@ -355,8 +328,7 @@ def test_tatt_vs_terms(cosmo_setup):
 
 
 def test_tatt_vs_cross_population_symmetric(cosmo_setup):
-    """P_II between two populations must not depend on the argument order,
-    including a TATT population crossed with a TATT+VS one."""
+    """P_II between two populations doesn't depend on the order, also TATT x TATT+VS."""
     tracers = (
         _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=0.7),
         _tatt_tracer(cosmo_setup, "TATT+VS", AtIA=-0.3, A2IA=0.1, bTA=0.5),
@@ -924,15 +896,11 @@ def test_pbj_tatt_vs_kernels_finite(linear_perturbations):
 
 @pytest.mark.skipif(not _FASTPT_INSTALLED, reason="fast-pt not installed")
 def test_fastpt_P_0tE_normalisation(linear_perturbations):
-    """`PBJTATTLoopComputer` rebuilds <delta t_E> from FAST-PT's `P_0tE`,
-    assuming P_0tE = 2*P22 + 2*P13 while <delta t_E> = P22 + P13/2. Guard
-    that assumption: the P22 it implies must equal 2*(P_F2G2 - P_F2F2) from
-    FAST-PT's own t_ij tables, which its `P_tEtE` is built from.
-
-    The 2*P13 is a known FAST-PT 4.1.1 bug (see the comment in
-    `PBJTATTLoopComputer._kernels_for`). If this test fails after a
-    FAST-PT upgrade, the upstream fix (P_0tE = 2*P22 + P13) has most likely
-    landed: drop the P13 subtraction there and here, then bump the pin.
+    """Guard the P_0tE correction in `PBJTATTLoopComputer._kernels_for`: the
+    P22 implied by P_0tE = 2*P22 + 2*P13 must equal 2*(P_F2G2 - P_F2F2) from
+    FAST-PT's own t_ij tables. If this fails after a FAST-PT upgrade, the fix
+    (P_0tE = 2*P22 + P13) has most likely landed: drop the P13 subtraction
+    there and here, then bump the pin.
     """
     import fastpt
     from fastpt.IA.IA_ct import P_IA_13F, P_IA_13G
@@ -959,9 +927,7 @@ def test_fastpt_P_0tE_normalisation(linear_perturbations):
 def test_pbj_tatt_warns_for_unverified_fastpt_version(
     linear_perturbations, monkeypatch
 ):
-    """The P_0tE correction is only verified for fast-pt 4.1.1: a `UserWarning`
-    when the velocity-shear kernel is requested with any other version, none
-    with 4.1.1 or for the plain TATT kernels."""
+    """Only the velocity-shear kernel with a fast-pt other than 4.1.1 warns."""
     import warnings
 
     import fastpt

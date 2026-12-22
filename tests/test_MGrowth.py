@@ -10,7 +10,7 @@ import pytest
 from cloelib.cosmology.camb_cosmology import CAMBBackground, CAMBLinearPerturbations
 
 try:
-    import MGrowth  # noqa: F401
+    import MGrowth
 
     from cloelib.cosmology.MGrowth_cosmology import MGrowthLinearPerturbations
 except ImportError:  # pragma: no cover
@@ -359,6 +359,77 @@ def test_fr_reduces_to_lcdm_for_tiny_fr0(camb_background, camb_linear):
     D_fr = mg_fr_tiny.growth_factor(zs, ks)
 
     np.testing.assert_allclose(D_fr, D_base, rtol=1e-3)
+
+
+# -------------------------------
+# h-unit conversions
+# -------------------------------
+
+
+def test_fr_power_ratio_matches_direct_mgrowth(camb_background, camb_linear):
+    """P_fR/P_LCDM must match MGrowth called directly with k in h/Mpc."""
+    fr0 = 1e-5
+    mg = _make_mg(camb_background, camb_linear, "fr", {"fr0": fr0})
+    mg_baseline = _make_mg(camb_background, camb_linear, "w0wacdm", {})
+
+    ks = np.array([0.01, 0.1, 1.0])  # in 1/Mpc
+    ratio = mg.matter_power_spectrum(0.0, ks) / mg_baseline.matter_power_spectrum(
+        0.0, ks
+    )
+
+    mgrowth_background = {
+        "Omega_m": camb_background.Omega_m(np.array([0.0]))[0],
+        "h": camb_background.h,
+        "w0": -1.0,
+        "wa": 0.0,
+        "a_arr": np.array([0.5, 1.0]),
+    }
+    D_fr, _ = MGrowth.fR_HS(mgrowth_background).growth_parameters(
+        k_arr=ks / camb_background.h, fR0=fr0
+    )
+    D_lcdm, _ = MGrowth.w0waCDM(mgrowth_background).growth_parameters()
+    expected = (D_fr[:, -1] / D_lcdm[-1]) ** 2
+
+    np.testing.assert_allclose(ratio[0], expected, rtol=2e-3, atol=0.0)
+
+
+@pytest.mark.parametrize(
+    "model_name,mgpars",
+    [
+        ("fr", {"fr0": 1e-9}),
+        ("mu", {"mu0": 0.0, "sigma0": 0.0, "c1": 0.0, "c2": 0.0, "lam": 0.1}),
+    ],
+    ids=["fr", "mu"],
+)
+def test_sigma8_0_matches_base_in_lcdm_limit(
+    camb_background, camb_linear, model_name, mgpars
+):
+    """The sigma8 integral must recover the base sigma8 in the LCDM limit."""
+    linear, _ = camb_linear
+    mg = _make_mg(camb_background, camb_linear, model_name, mgpars)
+    np.testing.assert_allclose(mg.sigma8_0(), linear.sigma8_0(), rtol=2e-3, atol=0.0)
+
+
+def test_mu_sigma_scale_dependence_uses_k_in_h_units(camb_background, camb_linear):
+    """With lam = lam_DESI / 2997.92458, mu and Sigma depend on lam * E * h / k."""
+    mu0, sigma0, c1, c2, lam = 0.5, 0.4, 0.2, 0.3, 0.1
+    mgpars = {"mu0": mu0, "sigma0": sigma0, "c1": c1, "c2": c2, "lam": lam}
+    mg = _make_mg(camb_background, camb_linear, "mu", mgpars)
+
+    # At z=0 E=1 and the dark energy density factor is 1.
+    ks = mg.k[[30, 60, 90]]  # in 1/Mpc
+    x2 = (lam * camb_background.h / ks) ** 2
+    mu = np.array([mg.mu_interp[i](1.0) for i in (30, 60, 90)])
+
+    np.testing.assert_allclose(
+        mu, 1.0 + mu0 * (1.0 + c1 * x2) / (1.0 + x2), rtol=1e-6, atol=0.0
+    )
+    np.testing.assert_allclose(
+        mg.sigma_lensing(0.0, ks)[0],
+        1.0 + sigma0 * (1.0 + c2 * x2) / (1.0 + x2),
+        rtol=1e-6,
+        atol=0.0,
+    )
 
 
 # -------------------------------

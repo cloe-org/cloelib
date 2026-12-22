@@ -211,7 +211,7 @@ class MGrowthLinearPerturbations:
         return mu_interpolator
 
     def _compute_mu_de_scaledep_interp(self, mu0, c1, lam, omega0, w0, wa):
-        k_arr = self.k * self.background.h
+        k_arr = self.k / self.background.h  # in h/Mpc
         omegaL = (
             (1.0 - omega0)
             * self.a_interp ** (-3.0 * (1.0 + w0 + wa))
@@ -274,7 +274,7 @@ class MGrowthLinearPerturbations:
         omegaL0 = 1.0 - omega0
         E2 = omega0 * (1.0 + self.z_sorted) ** 3 + omegaL
         E = np.sqrt(E2)
-        k_arr = self.k * self.background.h
+        k_arr = self.k / self.background.h  # in h/Mpc
         z_ax = slice(None), None  # (n_z, 1)
         k_ax = None, slice(None)  # (1,  n_k)
         # Note that we use the same convention as in ReACTEmu_cosmology, to convert to DESI parametrisation
@@ -306,7 +306,7 @@ class MGrowthLinearPerturbations:
         # Full k-dependent growth for f(R)
         # MGrowth takes k in h/Mpc
         D_raw, f_raw = self.mg_cosmo.growth_parameters(
-            k_arr=self.k * self.background.h, fR0=self.mgpars["fr0"]
+            k_arr=self.k / self.background.h, fR0=self.mgpars["fr0"]
         )
         # Transpose to get the arrays in (z,k), i.e. same shape as input power spectrum
         D_raw, f_raw = D_raw.T, f_raw.T
@@ -465,9 +465,9 @@ class MGrowthLinearPerturbations:
             ks = np.logspace(-3, 2, 512)
             pk_lin_z0 = np.ravel(self.matter_power_spectrum(0.0, ks))
             # convert to h/Mpc
-            ks = ks * self.background.h
+            ks = ks / self.background.h
             # convert to Mpc^3/h^3
-            pk_lin_z0 = pk_lin_z0 / self.background.h**3
+            pk_lin_z0 = pk_lin_z0 * self.background.h**3
 
             def bes_j_1(x):
                 return np.sin(x) / x - np.cos(x)

@@ -350,11 +350,10 @@ class PBJTATTLoopComputer:
         p0te, p0ete, pe2te, ptete = f_pt.IA_ct(
             p_lin_z0, P_window=None, C_window=self._C_WINDOW
         )
-        # FAST-PT's P_0tE is 2 <delta t_E> in its (22) part but 4 <delta t_E>
-        # in its (13) part, so rebuild <delta t_E> = P22 + P13 / 2, where
-        # P22 = P_22G - P_22F and P13 = P_13G - P_13F. The doubled (13) part is
-        # a known bug in fast-pt 4.1.1 (pinned in pyproject.toml); once the
-        # fix is released, use `0.5 * p0te` instead.
+        # fast-pt 4.1.1 (pinned in pyproject.toml) returns P_0tE = 2*P22 + 2*P13,
+        # with P22 = P_22G - P_22F and P13 = P_13G - P_13F, but <delta t_E> is
+        # P22 + P13/2: a known bug, 2x too large overall and another 2x in the
+        # (13) part. Once the fix is released, use `p0te` as is.
         p13 = self._p_ia_13g(k_win, p_lin_z0) - self._p_ia_13f(k_win, p_lin_z0)
 
         raw_kernels = {

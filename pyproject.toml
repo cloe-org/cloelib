@@ -48,7 +48,7 @@ emantis = ["emantis>=1.2.1"]
 pbjcosmo = ["pbjcosmo"]
 pybird = ["pybird-lss"]
 # Pinned exactly: PBJTATTLoopComputer works around a FAST-PT 4.1.1 bug in
-# IA_ct's P_0tE (13 terms 2x too large). Unpin when the upstream fix is
+# IA_ct's P_0tE (2x too large, the 13 terms 4x). Unpin when the upstream fix is
 # released, and drop the workaround in observables/photo/shear.py with it.
 fastpt = ["fast-pt==4.1.1"]
 FlamingoBaryonResponseEmulator = ["FlamingoBaryonResponseEmulator"]

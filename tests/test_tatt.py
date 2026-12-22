@@ -899,8 +899,8 @@ def test_fastpt_P_0tE_normalisation(linear_perturbations):
     """Guard the P_0tE correction in `PBJTATTLoopComputer._kernels_for`: the
     P22 implied by P_0tE = 2*P22 + 2*P13 must equal 2*(P_F2G2 - P_F2F2) from
     FAST-PT's own t_ij tables. If this fails after a FAST-PT upgrade, the fix
-    (P_0tE = 2*P22 + P13) has most likely landed: drop the P13 subtraction
-    there and here, then bump the pin.
+    (P_0tE = P22 + P13/2) has most likely landed: use P_0tE as is there, take
+    P22 = P_0tE - P13/2 here, and bump the pin.
     """
     import fastpt
     from fastpt.IA.IA_ct import P_IA_13F, P_IA_13G

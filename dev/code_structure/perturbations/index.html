@@ -3000,7 +3000,7 @@ edge is not, so <span class="arithmatex">\(z = 0\)</span> remains available for 
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">baryonic_suppression</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">zs</span><span class="p">,</span> <span class="n">ks</span><span class="p">,</span> <span class="n">k_hunit</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span><span class="sd">"""Return B(k,z) = P_hydro / P_DMO, shape (n_z, n_k)."""</span>
 </code></pre></div>
-<p>Three ready-made mixins are provided:</p>
+<p>Four ready-made mixins are provided:</p>
 <table>
 <thead>
 <tr>
@@ -3024,6 +3024,11 @@ edge is not, so <span class="arithmatex">\(z = 0\)</span> remains available for 
 <td><code>HMcode2020BaryonBoostMixin</code></td>
 <td>HMcode2020emu</td>
 <td><code>log10TAGN</code></td>
+</tr>
+<tr>
+<td><code>BCemuBaryonBoostMixin</code></td>
+<td>BCemu</td>
+<td><code>log10Mc</code> (1-param), <code>+ thej, deta</code> (3-param), <code>+ mu, gamma, delta, eta</code> (7-param); <code>nu_*</code> redshift evolution</td>
 </tr>
 </tbody>
 </table>

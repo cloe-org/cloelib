@@ -1175,6 +1175,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#cloelib.cosmology.BCemu_cosmology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;BCemu_cosmology
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#cloelib.cosmology.FlamingoBaryonResponseEmulator_cosmology" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2038,6 +2049,17 @@
     <span class="md-ellipsis">
       
         <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;emantis_cosmology
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cloelib.cosmology.BCemu_cosmology" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;BCemu_cosmology
       
     </span>
   </a>
@@ -22116,6 +22138,264 @@ ks : Optional[array_like]
 <h6 id="cloelib.cosmology.emantis_cosmology.EmantisFofrNonLinearPerturbations.sigma8_0--returns">Returns:<a class="headerlink" href="#cloelib.cosmology.emantis_cosmology.EmantisFofrNonLinearPerturbations.sigma8_0--returns" title="Permanent link">&para;</a></h6>
 <p>float
     The sigma8 value.</p>
+
+          
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-module">
+
+
+
+<h3 id="cloelib.cosmology.BCemu_cosmology" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-module"></code>            <span class="doc doc-object-name doc-module-name">BCemu_cosmology</span>
+
+
+<a href="#cloelib.cosmology.BCemu_cosmology" class="headerlink" title="Permanent link">&para;</a></h3>
+
+    <div class="doc doc-contents first">
+
+        <p>Baryonic correction of the matter power spectrum from BCemu (Giri &amp; Schneider 2021).</p>
+<h5 id="cloelib.cosmology.BCemu_cosmology--design">Design<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology--design" title="Permanent link">&para;</a></h5>
+<p><strong><code>BCemuBaryonBoostMixin</code></strong> -- concrete subclass of <code>BaryonBoostMixin</code>
+(defined in <code>cosmology.py</code>). Provides <code>baryonic_suppression</code> from the BCemu
+baryonification emulators. Backend-agnostic: compose it with <em>any</em> nonlinear
+perturbations class through
+:func:<code>~cloelib.cosmology.cosmology.with_baryon_boost</code>.</p>
+<p><strong><code>CAMBNonLinearBCemuBaryonicPerturbations</code></strong> -- convenience alias of CAMB
+nonlinear perturbations with the BCemu boost, as done for FLAMINGO.</p>
+<h5 id="cloelib.cosmology.BCemu_cosmology--models">Models<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology--models" title="Permanent link">&para;</a></h5>
+<p>BCemu ships three emulators, selected by the parameters passed:</p>
+<p>=========  =======================================================  ==========
+model      free baryonification parameters                          fixed by BCemu
+=========  =======================================================  ==========
+1-param    <code>log10Mc</code>                                              the other six
+3-param    <code>log10Mc, thej, deta</code>                                  mu, gamma, delta, eta
+7-param    <code>log10Mc, mu, thej, gamma, delta, eta, deta</code>           --
+=========  =======================================================  ==========</p>
+<p>Each parameter may evolve with redshift as <code>p(z) = p (1 + z)^(-nu_p)</code> (BCemu's
+native <code>nu_Mc, nu_mu, nu_thej, nu_gamma, nu_delta, nu_eta, nu_deta</code>; all zero,
+i.e. redshift independent, by default). Only the parameters that are free in the
+chosen model can evolve: a non-zero <code>nu_*</code> for a parameter that the model fixes
+raises a <code>ValueError</code>. The baryon fraction <code>fb = Omega_b /
+Omega_m</code> is taken from the background.</p>
+<h5 id="cloelib.cosmology.BCemu_cosmology--ranges">Ranges<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology--ranges" title="Permanent link">&para;</a></h5>
+<p>BCemu is trained at z = 0, 0.5, 1, 1.5, 2 and 0.034 &lt;= k &lt;= 12.5 h/Mpc:</p>
+<ul>
+<li>between those redshifts the boost is interpolated linearly in z; above z = 2
+  it is held at its z = 2 value (<code>z_extrapolation="const"</code>) or extended
+  linearly from the last two nodes (<code>"linear"</code>);</li>
+<li>below the trained k range B -&gt; 1 (B = 1 at k &lt;= 0.01 h/Mpc, joined in log k);</li>
+<li>above it the boost is held at its last value (<code>k_extrapolation="const"</code>) or
+  extended with a power law in k (<code>"power_law"</code>).</li>
+</ul>
+<p>Parameters outside the training box, including a derived <code>fb</code> outside
+[0.10, 0.25], raise a <code>ValueError</code>. An evolved parameter that leaves the
+training range at some redshift is clipped to it by BCemu, with a <code>UserWarning</code>.</p>
+<h5 id="cloelib.cosmology.BCemu_cosmology--notes">Notes<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology--notes" title="Permanent link">&para;</a></h5>
+<ul>
+<li>Requires BCemu &gt;= 2.1.0 (numpy emulators, no <code>smt</code>/<code>pyDOE2</code>; no state kept
+  between calls; checks of the <code>nu_*</code> of fixed parameters).</li>
+<li>The BCemu emulators are expensive to load, so one instance per model is
+  created on first use and reused.</li>
+</ul>
+
+          
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">BCemuBaryonBoostMixin</span>
+
+
+<a href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">BCemuBaryonBoostMixin</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(log10Mc)">log10Mc</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(thej)">thej</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(deta)">deta</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(mu)">mu</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(gamma)">gamma</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(delta)">delta</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(eta)">eta</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_Mc)">nu_Mc</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_mu)">nu_mu</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_thej)">nu_thej</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_gamma)">nu_gamma</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_delta)">nu_delta</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_eta)">nu_eta</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(nu_deta)">nu_deta</span></span><span class="p">:</span> <span class="n"><span title="float">float</span></span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(n_params)">n_params</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="int">int</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(k_extrapolation)">k_extrapolation</span></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'const'</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin(z_extrapolation)">z_extrapolation</span></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'const'</span><span class="p">)</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+            <div style="display: none">
+              <a class="autorefs autorefs-internal" href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin" id="mermaid-link-cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin"></a>
+                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.BaryonBoostMixin" id="mermaid-link-cloelib.cosmology.cosmology.BaryonBoostMixin"></a>
+            </div>
+            <pre class="mermaid"><code id="mermaid-diagram-cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin">
+              flowchart TD
+              cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin[BCemuBaryonBoostMixin]
+              cloelib.cosmology.cosmology.BaryonBoostMixin[BaryonBoostMixin]
+
+                              cloelib.cosmology.cosmology.BaryonBoostMixin --> cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin
+                
+
+
+              click cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin href "" "cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin"
+              click cloelib.cosmology.cosmology.BaryonBoostMixin href "" "cloelib.cosmology.cosmology.BaryonBoostMixin"
+            </code></pre>
+            <script>
+              var diagram = document.getElementById('mermaid-diagram-cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin');
+              diagram.innerHTML = diagram.innerHTML.replace(/click ([\w.]+) href "" "\1"/g, function(match, nodeID, offset) {
+                try {
+                  const link = document.getElementById("mermaid-link-" + nodeID).href;
+                  return `click ${nodeID} href "${link}" "${nodeID}"`
+                } catch (e) {
+                  return '';
+                }
+              });
+            </script>
+
+
+        <p>Concrete baryonic-boost mixin for the BCemu emulator.</p>
+<p>Combine it with any nonlinear perturbations class::</p>
+<div class="highlight"><pre><span></span><code>from cloelib.cosmology.cosmology import with_baryon_boost
+from cloelib.cosmology.BCemu_cosmology import BCemuBaryonBoostMixin
+
+MyPert = with_baryon_boost(SomeNonLinearPerturbations, BCemuBaryonBoostMixin)
+pert = MyPert(
+    background, linear_pert, redshifts,
+    baryon_kwargs=dict(log10Mc=13.3, thej=4.2, deta=0.14),
+)
+</code></pre></div>
+<p>The model (1, 3 or 7 parameters) is inferred from the baryonification
+parameters given, or set explicitly with <code>n_params</code>.</p>
+<p>.. note::
+    <code>__init__</code> must be called <strong>after</strong> the base NonLinear <code>__init__</code>
+    because it reads <code>self.background</code>.</p>
+
+        <p>The baryonification parameters carry <strong>no default values</strong>: every
+parameter of the chosen model must be given, so that no arbitrary
+feedback scenario stands in for a real choice. The redshift-evolution
+parameters default to 0, BCemu's own redshift-independent case.</p>
+<h6 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin--parameters">Parameters<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin--parameters" title="Permanent link">&para;</a></h6>
+<p>log10Mc, thej, deta, mu, gamma, delta, eta:
+    Baryonification parameters (BCemu names and units). Give
+    <code>log10Mc</code> alone (1-param model), with <code>thej</code> and <code>deta</code>
+    (3-param model), or all seven (7-param model).
+nu_Mc, nu_mu, nu_thej, nu_gamma, nu_delta, nu_eta, nu_deta:
+    Redshift evolution, <code>p(z) = p (1 + z)^(-nu_p)</code>. Must be 0 for the
+    parameters that the chosen model fixes.
+n_params:
+    Force the 1-, 3- or 7-parameter model instead of inferring it.
+k_extrapolation:
+    Above the trained k range: <code>"const"</code> (hold the last value) or
+    <code>"power_law"</code>.
+z_extrapolation:
+    Above z = 2: <code>"const"</code> (hold the z = 2 value) or <code>"linear"</code>
+    (extend linearly in z from the last two nodes).</p>
+<h6 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin--raises">Raises<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin--raises" title="Permanent link">&para;</a></h6>
+<p>ValueError
+    If the parameters do not match a BCemu model, if an extrapolation
+    option is unknown, if a <code>nu_*</code> of a parameter fixed by the model
+    is not 0, or if a parameter (or <code>fb = Omega_b/Omega_m</code>) is outside
+    the BCemu training box.</p>
+
+          
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h5 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryon_k_range" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">baryon_k_range</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryon_k_range" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">baryon_k_range</span><span class="p">:</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><span title="float">float</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Wavenumbers in 1/Mpc over which <code>baryonic_suppression</code> is emulated.</p>
+
+          
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">baryonic_suppression</span>
+
+
+<a href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">baryonic_suppression</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression(k_hunit)">k_hunit</span></span><span class="p">:</span> <span class="n"><span title="bool">bool</span></span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the BCemu baryonic suppression factor P_hydro/P_DMO.</p>
+<h6 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression--parameters">Parameters<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression--parameters" title="Permanent link">&para;</a></h6>
+<p>zs:
+    Redshifts, shape (nz,).
+ks:
+    Wavenumbers, shape (nk,). In 1/Mpc unless <code>k_hunit</code> is True.
+k_hunit:
+    If <code>True</code> ks are in h/Mpc; otherwise in 1/Mpc.</p>
+<h6 id="cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression--returns">Returns<a class="headerlink" href="#cloelib.cosmology.BCemu_cosmology.BCemuBaryonBoostMixin.baryonic_suppression--returns" title="Permanent link">&para;</a></h6>
+<p>np.ndarray, shape (nz, nk)</p>
 
           
 

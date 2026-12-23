@@ -170,14 +170,34 @@ def _bacco():
     return lin, nonlin
 
 
-def _ee2():
+def _euclidemulator(variant):
+    """Every EuclidEmulator variant (`EE_cosmology`) through one builder.
+
+    "EE2", "EE3": `EENonLinearPerturbations(emulator=variant)` on CAMB linear
+    perturbations, as in the default pipeline. "EE3-internal": the internal EE3
+    linear and HMcode emulators, `EE3LinearPerturbations` and
+    `EE3HMcodePerturbations`.
+    """
     from cloelib.cosmology.camb_cosmology import CAMBLinearPerturbations
-    from cloelib.cosmology.EE2_cosmology import EE2NonLinearPerturbations
+    from cloelib.cosmology.EE_cosmology import (
+        EE3HMcodePerturbations,
+        EE3LinearPerturbations,
+        EENonLinearPerturbations,
+    )
 
     background = _camb_background()
+    if variant == "EE3-internal":
+        lin = EE3LinearPerturbations(background=background, redshifts=REDSHIFTS)
+        nonlin = EE3HMcodePerturbations(
+            background=background, linearperturbations=lin, redshifts=REDSHIFTS
+        )
+        return lin, nonlin
     lin = CAMBLinearPerturbations(background=background, redshifts=REDSHIFTS)
-    nonlin = EE2NonLinearPerturbations(
-        background=background, linearperturbations=lin, redshifts=REDSHIFTS
+    nonlin = EENonLinearPerturbations(
+        background=background,
+        linearperturbations=lin,
+        redshifts=REDSHIFTS,
+        emulator=variant,
     )
     return lin, nonlin
 
@@ -303,7 +323,16 @@ BACKENDS = {
     "mochi_class": (_mochi_class, "mochi_classy", PIVOT_K),
     "HMcode2020Emu": (_hmemu, "HMcode2020Emu", SCALE_INDEPENDENT),
     "BACCOemu": (_bacco, "baccoemu", KS_REQUIRED),
-    "EE2": (_ee2, "euclidemu2", SCALE_INDEPENDENT),
+    # EuclidEmulator (`EE_cosmology`): one builder; one entry per (linear,
+    # nonlinear) pair, since each entry tests one pair, needs one package and has
+    # one growth-rate behaviour.
+    "EE2": (lambda: _euclidemulator("EE2"), "euclidemu2", SCALE_INDEPENDENT),
+    "EE3": (lambda: _euclidemulator("EE3"), "euclidemulator3", SCALE_INDEPENDENT),
+    "EE3-internal": (
+        lambda: _euclidemulator("EE3-internal"),
+        "euclidemulator3",
+        KS_REQUIRED,
+    ),
     "JAX": (_jax, "jax", SCALE_INDEPENDENT),
     # Nonlinear perturbations with a baryonic boost (`with_baryon_boost`).
     "HMcode2020Emu+HMcode2020": (_hmemu_baryons, "HMcode2020Emu", SCALE_INDEPENDENT),

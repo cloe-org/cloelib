@@ -303,7 +303,7 @@ class HMemuNonLinearPerturbations:
         # linear input) can get back to it from a tracer's own (nonlinear)
         # `perturbations` without the caller separately tracking both
         # objects - same attribute name/pattern already used by
-        # `EE2NonLinearPerturbations`, `BACCOemuNonLinearPerturbations`,
+        # `EENonLinearPerturbations`, `BACCOemuNonLinearPerturbations`,
         # `EmantisFofrNonLinearPerturbations`, and `JAXNonLinearPerturbations`.
         self.linearperturbations = linearperturbations
 
@@ -684,7 +684,7 @@ class HMcode2020BaryonBoostMixin(BaryonBoostMixin):
         self._baryon_k_range = (float(k_nl_phys[0]), float(k_nl_phys[-1]))
 
         # Extend with a power law before interpolating, and interpolate in
-        # log k, as `EE2NonLinearPerturbations` does for the nonlinear boost.
+        # log k, as `EENonLinearPerturbations` does for the nonlinear boost.
         # Without this the spline holds its boundary value outside the emulator
         # range, giving an unphysical flat tail.
         k_out, z_out, ratio_out = extend_spectra(

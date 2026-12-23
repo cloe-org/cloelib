@@ -56,7 +56,11 @@ from cloelib.cosmology.baccoemu_cosmology import (
     BACCOemuLinearPerturbations,
     BACCOemuNonLinearPerturbations,
 )
-from cloelib.cosmology.EE2_cosmology import EE2NonLinearPerturbations
+from cloelib.cosmology.EE_cosmology import (
+    EE3HMcodePerturbations,
+    EE3LinearPerturbations,
+    EENonLinearPerturbations,
+)
 from cloelib.cosmology.emantis_cosmology import EmantisFofrNonLinearPerturbations
 from cloelib.cosmology.jax_cosmology import (
     JAXBackground,
@@ -146,7 +150,9 @@ def perturbations(
     hmemu_nl: HMemuNonLinearPerturbations,
     bacco_lin: BACCOemuLinearPerturbations,
     bacco_nl: BACCOemuNonLinearPerturbations,
-    ee2_nl: EE2NonLinearPerturbations,
+    ee_nl: EENonLinearPerturbations,
+    ee3_lin: EE3LinearPerturbations,
+    ee3_hmcode: EE3HMcodePerturbations,
     emantis_nl: EmantisFofrNonLinearPerturbations,
     jax_lin: JAXLinearPerturbations,
     jax_nl: JAXNonLinearPerturbations,
@@ -171,7 +177,9 @@ def perturbations(
     _mg_nl: Perturbations = mg_nl
     _bacco_lin: Perturbations = bacco_lin
     _bacco_nl: Perturbations = bacco_nl
-    _ee2_nl: Perturbations = ee2_nl
+    _ee_nl: Perturbations = ee_nl
+    _ee3_lin: Perturbations = ee3_lin
+    _ee3_hmcode: Perturbations = ee3_hmcode
     _emantis_nl: Perturbations = emantis_nl
     # Only through `JAXBackground`, see `backgrounds` above.
     _jax_lin: Perturbations = jax_lin  # ty: ignore[invalid-assignment]
@@ -265,8 +273,11 @@ _hmemu_nl: NonLinearPerturbationsFactory[CAMBBackground, HMemuLinearPerturbation
 _bacco_nl: NonLinearPerturbationsFactory[
     CAMBBackground, BACCOemuLinearPerturbations
 ] = BACCOemuNonLinearPerturbations
-_ee2_nl: NonLinearPerturbationsFactory[CAMBBackground, CAMBLinearPerturbations] = (
-    EE2NonLinearPerturbations
+_ee_nl: NonLinearPerturbationsFactory[CAMBBackground, CAMBLinearPerturbations] = (
+    EENonLinearPerturbations
+)
+_ee3_hmcode: NonLinearPerturbationsFactory[CAMBBackground, EE3LinearPerturbations] = (
+    EE3HMcodePerturbations
 )
 
 # The backends that ignore `linearperturbations` accept any linear perturbations.

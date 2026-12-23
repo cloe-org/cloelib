@@ -81,10 +81,10 @@ class Contribution(Protocol):
 
 class IntrinsicAlignmentContribution:
     """Base class for every intrinsic-alignment model - the general "this is
-    an IA contribution" type. `NLAContribution`, `NLAMContribution`,
-    `TATTContribution` and `TATTMContribution` (`photo/shear.py`) are its
-    concrete models today; a
-    future IA model would be another subclass here, not an unrelated name.
+    an IA contribution" type. `NLAContribution`, `NLABinContribution`,
+    `NLAMContribution`, `TATTContribution` and `TATTMContribution`
+    (`photo/shear.py`) are its concrete models today; a future IA model
+    would be another subclass here, not an unrelated name.
 
     Lets a contribution ask "is the other side of this pairing also IA?" -
     e.g. TATT needs its II-only one-loop terms (Eq. 14 of Navarro-Gironés

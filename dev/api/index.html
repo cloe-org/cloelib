@@ -1142,10 +1142,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#cloelib.cosmology.EE2_cosmology" class="md-nav__link">
+  <a href="#cloelib.cosmology.EE_cosmology" class="md-nav__link">
     <span class="md-ellipsis">
       
-        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;EE2_cosmology
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;EE_cosmology
       
     </span>
   </a>
@@ -2012,10 +2012,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#cloelib.cosmology.EE2_cosmology" class="md-nav__link">
+  <a href="#cloelib.cosmology.EE_cosmology" class="md-nav__link">
     <span class="md-ellipsis">
       
-        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;EE2_cosmology
+        <code class="doc-symbol doc-symbol-toc doc-symbol-module"></code>&nbsp;EE_cosmology
       
     </span>
   </a>
@@ -2787,7 +2787,7 @@ Core structure enables defining Background &amp; Perturbation models.</p>
 <p>Supported External Codes:</p>
 <ul>
 <li><strong>Background</strong>: <code>camb</code>, <code>class</code></li>
-<li><strong>Perturbations</strong>: <code>camb</code>, <code>class</code>, <code>HMCode2020emu</code>, <code>euclidemu2</code>, <code>baccoemu</code></li>
+<li><strong>Perturbations</strong>: <code>camb</code>, <code>class</code>, <code>HMCode2020emu</code>, <code>euclidemulator 2/3</code>, <code>baccoemu</code></li>
 </ul>
 
           
@@ -3917,7 +3917,7 @@ growth rate as a function of redshift only.</p>
 <p><code>.k</code> is deliberately not part of the <code>Perturbations</code> protocol (see its
 docstring). Boost-style implementations that need the wavenumber grid
 their <code>linearperturbations</code> argument was built on (e.g.
-<code>EE2NonLinearPerturbations</code>, <code>MGemuNonlinearBoost</code>,
+<code>EENonLinearPerturbations</code>, <code>MGemuNonlinearBoost</code>,
 <code>TabulatedNonlinearBoost</code>) type that argument against this narrower
 protocol instead of the full <code>Perturbations</code>, since not every
 <code>Perturbations</code> implementation sets <code>.k</code>.</p>
@@ -19670,15 +19670,78 @@ Defaults to <code>self.z</code>.</p>
 
 
 
-<h3 id="cloelib.cosmology.EE2_cosmology" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-module"></code>            <span class="doc doc-object-name doc-module-name">EE2_cosmology</span>
+<h3 id="cloelib.cosmology.EE_cosmology" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-module"></code>            <span class="doc doc-object-name doc-module-name">EE_cosmology</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology" class="headerlink" title="Permanent link">&para;</a></h3>
+<a href="#cloelib.cosmology.EE_cosmology" class="headerlink" title="Permanent link">&para;</a></h3>
 
     <div class="doc doc-contents first">
 
-        <p>Implementation of Background and Perturbation cosmology using EuclidEmulator2.</p>
+        <p>Nonlinear perturbations from the EuclidEmulator family: EuclidEmulator2 and EuclidEmulator3.</p>
+<h5 id="cloelib.cosmology.EE_cosmology--design">Design<a class="headerlink" href="#cloelib.cosmology.EE_cosmology--design" title="Permanent link">&para;</a></h5>
+<p><strong><code>EENonLinearPerturbations</code></strong> -- the nonlinear boost of a EuclidEmulator applied
+on top of <em>any</em> linear perturbations. The emulator (EE2 or EE3) is
+selected through the key <code>emulator</code>:</p>
+<ul>
+<li><code>"EE2"</code> (default): EuclidEmulator2. It emulates the total matter
+  spectrum boost, <code>P_mm^NL = B * P_mm^L</code>; the cold spectrum keeps the massive
+  neutrinos linear, <code>P_cb^NL = P_cb^L + (B - 1) P_mm^L / f_cb^2</code>, hence
+  <code>cb_cross_prescription = CB_CROSS_LINEAR_NU</code>. The deprecated
+  <code>EE2_cosmology.EE2NonLinearPerturbations</code> is this emulator with every
+  requested redshift emulated (<code>delta_ln_z=0</code>).</li>
+<li><code>"EE3"</code>: EuclidEmulator3. It emulates the cold matter spectrum boost,
+  <code>P_cb^NL = B * P_cb^L</code>, over the emulated range the package reports
+  (<code>emu.z_max</code>, <code>emu.k</code>: <code>0 &lt;= z &lt;= 6</code>, <code>0.01 &lt;= k &lt;= 12.4 h/Mpc</code>);
+  the total spectrum follows from the linear-neutrino response EE3 itself uses,
+  <code>sqrt(P_mm^NL) = (1 - f_nu) sqrt(P_cb^NL) + f_nu sqrt(P_nu^L)</code>, so the
+  cb x matter cross spectrum is exactly <code>sqrt(P_cb P_mm)</code>, hence
+  <code>cb_cross_prescription = CB_CROSS_CORRELATED</code>. A calibrated error of the
+  boost is available through <code>boost_error</code>.</li>
+</ul>
+<p>Common to both:</p>
+<ul>
+<li>the cosmology mapping, the flat-geometry and <code>N_eff = 3.044</code> checks, and
+  the total neutrino mass (both emulators assume three degenerate species);</li>
+<li>the boost is emulated once per cosmology for all its redshifts and extended
+  outside the emulated ranges with power laws in <code>k</code> and <code>1 + z</code>
+  (<code>cloelib.utils.extrapolator.extend_spectra</code>);</li>
+<li><code>delta_ln_z</code> (default <code>DEFAULT_DELTA_LN_Z = 0.036</code>): the
+  boost is emulated at redshifts uniform in <code>ln(1 + z)</code> over the requested
+  range, at most <code>delta_ln_z</code> apart (at least 4 of them), with cubic interpolation in z of
+  <code>ln B</code>. <code>delta_ln_z=None</code> or <code>0</code> emulates every requested redshift
+  instead. The spacing sets the interpolation accuracy, the computational time grows linearly with
+  the number of requested redshifts.</li>
+<li>the output <code>k</code> grid, the growth and <code>sigma8</code> come from the linear
+  perturbations.</li>
+</ul>
+<h5 id="cloelib.cosmology.EE_cosmology--internal-euclidemulator3-emulators">Internal EuclidEmulator3 emulators<a class="headerlink" href="#cloelib.cosmology.EE_cosmology--internal-euclidemulator3-emulators" title="Permanent link">&para;</a></h5>
+<p>EuclidEmulator3 also ships its own linear (CAMB), growth and HMcode-2020 emulators. They
+are available as <code>EE3LinearPerturbations</code> and <code>EE3HMcodePerturbations</code>.</p>
+<h5 id="cloelib.cosmology.EE_cosmology--what-cloelib-takes-from-euclidemulator3">What cloelib takes from euclidemulator3<a class="headerlink" href="#cloelib.cosmology.EE_cosmology--what-cloelib-takes-from-euclidemulator3" title="Permanent link">&para;</a></h5>
+<ul>
+<li><code>EENonLinearPerturbations</code>: <code>emu.sim.lin_boost(pars, z, k=...)</code>, the
+  ratio <code>P_cb^NL / P_cb^L</code> from the parameters alone, at any k inside <code>emu.k</code>
+  (how EE3 builds it internally, i.e. its linear and HMcode-type denominators,
+  does not enter cloelib); <code>emu.sim.lin_boost_err</code>; <code>emu.k</code>; <code>emu.z_max</code>;
+  <code>neutrino_fraction</code>, <code>neutrino_linear_from_total</code>, <code>total_matter_response</code>.</li>
+<li><code>EE3LinearPerturbations</code> / <code>EE3HMcodePerturbations</code>: <code>emu.lin.k</code>,
+  <code>emu.lin.pk</code>, <code>emu.lin.growth</code> and <code>emu.lin.sigma8</code> (every array on
+  <code>emu.lin.k</code>), <code>emu.hmc.k</code>, <code>emu.hmc.boost</code> (HMcode-2020), and the highest
+  redshift of these networks (<code>emu.lin.z_max</code> if the package has it, else
+  <code>euclidemulator3.theory.Z_MAX_THEORY</code>).</li>
+</ul>
+<p>The k table of the EE3 boost has a fixed density (<code>EE3_BOOST_K_PER_DECADE</code>)
+inside <code>emu.k</code>, independent of the package's internal grids.</p>
+<h5 id="cloelib.cosmology.EE_cosmology--notes">Notes<a class="headerlink" href="#cloelib.cosmology.EE_cosmology--notes" title="Permanent link">&para;</a></h5>
+<ul>
+<li><code>euclidemu2</code> and <code>euclidemulator3</code> are both optional: each is imported the
+  first time its emulator is used.</li>
+<li>Cosmologies outside the emulator prior raise a <code>ValueError</code>.</li>
+<li>The EuclidEmulator3 data are downloaded on first use (<code>python -m
+  euclidemulator3._download</code>). On machines without network access prefetch them
+  and/or point <code>EE3_DATA_DIR</code> at a local copy.</li>
+</ul>
 
           
 
@@ -19704,38 +19767,34 @@ Defaults to <code>self.z</code>.</p>
 
 
 
-<h4 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">LinearPerturbationsWithK</span>
+<h4 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">EENonLinearPerturbations</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK" class="headerlink" title="Permanent link">&para;</a></h4>
-
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations" class="headerlink" title="Permanent link">&para;</a></h4>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">EENonLinearPerturbations</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(background)">background</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(linearperturbations)">linearperturbations</a></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK">LinearPerturbationsWithK</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(redshifts)">redshifts</a></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(emulator)">emulator</a></span><span class="p">:</span> <span class="n"><span title="typing.Literal">Literal</span></span><span class="p">[</span><span class="s1">'EE2'</span><span class="p">,</span> <span class="s1">'EE3'</span><span class="p">]</span> <span class="o">=</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.DEFAULT_EMULATOR">DEFAULT_EMULATOR</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(delta_ln_z)">delta_ln_z</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">]</span> <span class="o">=</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.DEFAULT_DELTA_LN_Z">DEFAULT_DELTA_LN_Z</span></span><span class="p">)</span>
+</code></pre></div>
 
     <div class="doc doc-contents ">
 
             <div style="display: none">
-              <a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK" id="mermaid-link-cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK"></a>
-                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations" id="mermaid-link-cloelib.cosmology.cosmology.Perturbations"></a>
-                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.WithWavenumberGrid" id="mermaid-link-cloelib.cosmology.cosmology.WithWavenumberGrid"></a>
+              <a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations" id="mermaid-link-cloelib.cosmology.EE_cosmology.EENonLinearPerturbations"></a>
+                  <span title="cloelib.cosmology.EE_cosmology._BoostedPerturbations"></span>
             </div>
-            <pre class="mermaid"><code id="mermaid-diagram-cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK">
+            <pre class="mermaid"><code id="mermaid-diagram-cloelib.cosmology.EE_cosmology.EENonLinearPerturbations">
               flowchart TD
-              cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK[LinearPerturbationsWithK]
-              cloelib.cosmology.cosmology.Perturbations[Perturbations]
-              cloelib.cosmology.cosmology.WithWavenumberGrid[WithWavenumberGrid]
+              cloelib.cosmology.EE_cosmology.EENonLinearPerturbations[EENonLinearPerturbations]
+              cloelib.cosmology.EE_cosmology._BoostedPerturbations[_BoostedPerturbations]
 
-                              cloelib.cosmology.cosmology.Perturbations --> cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK
-                
-                cloelib.cosmology.cosmology.WithWavenumberGrid --> cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK
+                              cloelib.cosmology.EE_cosmology._BoostedPerturbations --> cloelib.cosmology.EE_cosmology.EENonLinearPerturbations
                 
 
 
-              click cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK href "" "cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK"
-              click cloelib.cosmology.cosmology.Perturbations href "" "cloelib.cosmology.cosmology.Perturbations"
-              click cloelib.cosmology.cosmology.WithWavenumberGrid href "" "cloelib.cosmology.cosmology.WithWavenumberGrid"
+              click cloelib.cosmology.EE_cosmology.EENonLinearPerturbations href "" "cloelib.cosmology.EE_cosmology.EENonLinearPerturbations"
+              click cloelib.cosmology.EE_cosmology._BoostedPerturbations href "" "cloelib.cosmology.EE_cosmology._BoostedPerturbations"
             </code></pre>
             <script>
-              var diagram = document.getElementById('mermaid-diagram-cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK');
+              var diagram = document.getElementById('mermaid-diagram-cloelib.cosmology.EE_cosmology.EENonLinearPerturbations');
               diagram.innerHTML = diagram.innerHTML.replace(/click ([\w.]+) href "" "\1"/g, function(match, nodeID, offset) {
                 try {
                   const link = document.getElementById("mermaid-link-" + nodeID).href;
@@ -19747,11 +19806,68 @@ Defaults to <code>self.z</code>.</p>
             </script>
 
 
-        <p>A <code>Perturbations</code> implementation that also exposes its <code>.k</code> grid.</p>
-<p><code>EE2NonLinearPerturbations</code> needs both the full <code>Perturbations</code>
-interface (to call <code>matter_power_spectrum</code>/<code>growth_factor</code>/etc. on its
-<code>linearperturbations</code>) and the wavenumber grid that instance was built
-on, which <code>Perturbations</code> deliberately omits.</p>
+        <p>Nonlinear perturbations from a EuclidEmulator boost (EE2 by default, or EE3), compatible with the Perturbations protocol.</p>
+
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(background)" class="doc doc-heading doc-heading-parameter">              <b><code>background</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(background)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>Background cosmology.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(linearperturbations)" class="doc doc-heading doc-heading-parameter">              <b><code>linearperturbations</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(linearperturbations)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK">LinearPerturbationsWithK</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>Linear perturbations the
+boost is applied to.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(redshifts)" class="doc doc-heading doc-heading-parameter">              <b><code>redshifts</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(redshifts)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshifts the spectra are needed at. Those above
+the emulated range (the emulator's own z_max: 10 for EE2, <code>emu.z_max</code>
+6 for EE3) are extrapolated with
+a power law in 1 + z.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(emulator)" class="doc doc-heading doc-heading-parameter">              <b><code>emulator</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(emulator)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="str">str</span></code>, default:
+                  <code><span title="cloelib.cosmology.EE_cosmology.DEFAULT_EMULATOR">DEFAULT_EMULATOR</span></code>
+)
+          –
+          <div class="doc-md-description">
+            <p><code>"EE2"</code> (EuclidEmulator2, the default) or <code>"EE3"</code>
+(EuclidEmulator3, the default once on PyPI).</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(delta_ln_z)" class="doc doc-heading doc-heading-parameter">              <b><code>delta_ln_z</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations(delta_ln_z)" class="headerlink" title="Permanent link">&para;</a></h5>              (<code><span title="typing.Optional">Optional</span>[<span title="float">float</span>]</code>, default:
+                  <code><span title="cloelib.cosmology.EE_cosmology.DEFAULT_DELTA_LN_Z">DEFAULT_DELTA_LN_Z</span></code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Largest spacing in ln(1 + z) between the
+redshifts at which the boost is emulated (one call; uniform in
+ln(1 + z) over the requested range, at least 4 of them), with cubic
+interpolation in z in between. None or 0: every requested
+redshift. Default <code>DEFAULT_DELTA_LN_Z</code> = 0.036. Accuracy and cost
+against the spacing: the EuclidEmulator section of
+<code>docs/code_structure/perturbations.md</code>.</p>
+          </div>
+        </li>
+    </ul>
 
           
 
@@ -19776,7 +19892,445 @@ on, which <code>Perturbations</code> deliberately omits.</p>
 
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.k" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.cb_cross_prescription" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">cb_cross_prescription</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.cb_cross_prescription" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">cb_cross_prescription</span><span class="p">:</span> <span class="n"><span title="str">str</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p><code>CB_CROSS_LINEAR_NU</code> for EE2, <code>CB_CROSS_CORRELATED</code> for EE3.</p>
+
+          
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_k_range" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">boost_k_range</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_k_range" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">boost_k_range</span><span class="p">:</span> <span class="n"><span title="tuple">tuple</span></span><span class="p">[</span><span class="n"><span title="float">float</span></span><span class="p">,</span> <span class="n"><span title="float">float</span></span><span class="p">]</span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Wavenumbers in 1/Mpc over which the boost is emulated (extrapolated outside).</p>
+
+          
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.nonlinear_boost" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">nonlinear_boost</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.nonlinear_boost" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">nonlinear_boost</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.nonlinear_boost(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.nonlinear_boost(ks)">ks</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Return the emulated boost B(z, k), shape (nz, nk); k in 1/Mpc.</p>
+<p>The total-matter boost <code>P_mm^NL / P_mm^L</code> for EE2, the cold one
+<code>P_cb^NL / P_cb^L</code> for EE3.</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(zs)">zs</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(ks)">ks</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Nonlinear total-matter power spectrum.</p>
+<p>EE2: <span class="arithmatex">\(B \, P_{mm}^L\)</span>. EE3: massive neutrinos linear and fully correlated
+with the cold field (the response EE3 uses itself),
+<span class="arithmatex">\(\sqrt{P_{mm}} = (1 - f_\nu)\sqrt{P_{cb}^{NL}} + f_\nu \sqrt{P_\nu^L}\)</span>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshifts.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Wavenumbers in 1/Mpc.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="numpy.ndarray">ndarray</span></code>
+          –
+          <div class="doc-md-description">
+            <p>np.ndarray: P(z, k) in Mpc^3, shape (nz, nk).</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum_cb</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum_cb</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(zs)">zs</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(ks)">ks</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Nonlinear cold (cdm + baryons) power spectrum.</p>
+<p>EE3: <span class="arithmatex">\(B \, P_{cb}^L\)</span>. EE2: massive neutrinos kept linear (the
+approximation used e.g. in BACCOemu),
+<span class="arithmatex">\(P_{cb}^L + (B - 1) P_{mm}^L / f_{cb}^2\)</span>.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshifts.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.matter_power_spectrum_cb(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="numpy.ndarray">ndarray</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Wavenumbers in 1/Mpc.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="numpy.ndarray">ndarray</span></code>
+          –
+          <div class="doc-md-description">
+            <p>np.ndarray: P_cb(z, k) in Mpc^3, shape (nz, nk).</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">boost_error</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">boost_error</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(zs)">zs</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(ks)">ks</a></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(level)">level</a></span><span class="p">:</span> <span class="n"><span title="str">str</span></span> <span class="o">=</span> <span class="s1">'err_2sigma'</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Calibrated relative error of the EE3 boost (<code>emu.sim.lin_boost_err</code>).</p>
+<p>Only for <code>emulator="EE3"</code>. Useful for a theory-error covariance.
+Evaluated on demand, in one call for all redshifts inside the emulated
+range; zero elsewhere.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="array_like">array_like</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Redshifts.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="array_like">array_like</span></code>)
+          –
+          <div class="doc-md-description">
+            <p>Wavenumbers in 1/Mpc. Clamped to the emulated range.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(level)" class="doc doc-heading doc-heading-parameter">              <b><code>level</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.boost_error(level)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="str">str</span></code>, default:
+                  <code>&#39;err_2sigma&#39;</code>
+)
+          –
+          <div class="doc-md-description">
+            <p><code>"err_median"</code>, <code>"err_1sigma"</code>, <code>"err_2sigma"</code> or
+<code>"err_3sigma"</code>.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="numpy.ndarray">ndarray</span></code>
+          –
+          <div class="doc-md-description">
+            <p>np.ndarray: Relative error, shape (nz, nk).</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_factor" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_factor</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_factor" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_factor</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_factor(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_factor(ks)">ks</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Total linear growth factor, from the linear perturbations.</p>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_rate</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_rate</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Total linear growth rate, from the linear perturbations.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="numpy.ndarray">ndarray</span>]</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Redshifts. Defaults to <code>self.z</code>.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+<h6 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.growth_rate(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="numpy.ndarray">ndarray</span>]</code>, default:
+                  <code>None</code>
+)
+          –
+          <div class="doc-md-description">
+            <p>Wavenumbers in 1/Mpc.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><span title="numpy.ndarray">ndarray</span></code>
+          –
+          <div class="doc-md-description">
+            <p>np.ndarray: The linear growth rate.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.sigma8_0" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">sigma8_0</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.EENonLinearPerturbations.sigma8_0" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">sigma8_0</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="float">float</span></span>
+</code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Total-matter linear sigma8 at z = 0, from the linear perturbations.</p>
+
+          
+
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-class">
+
+
+
+<h4 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">LinearPerturbationsWithK</span>
+
+
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK" class="headerlink" title="Permanent link">&para;</a></h4>
+
+
+    <div class="doc doc-contents ">
+
+            <div style="display: none">
+              <a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK" id="mermaid-link-cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK"></a>
+                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Perturbations" id="mermaid-link-cloelib.cosmology.cosmology.Perturbations"></a>
+                  <a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.WithWavenumberGrid" id="mermaid-link-cloelib.cosmology.cosmology.WithWavenumberGrid"></a>
+            </div>
+            <pre class="mermaid"><code id="mermaid-diagram-cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK">
+              flowchart TD
+              cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK[LinearPerturbationsWithK]
+              cloelib.cosmology.cosmology.Perturbations[Perturbations]
+              cloelib.cosmology.cosmology.WithWavenumberGrid[WithWavenumberGrid]
+
+                              cloelib.cosmology.cosmology.Perturbations --> cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK
+                
+                cloelib.cosmology.cosmology.WithWavenumberGrid --> cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK
+                
+
+
+              click cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK href "" "cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK"
+              click cloelib.cosmology.cosmology.Perturbations href "" "cloelib.cosmology.cosmology.Perturbations"
+              click cloelib.cosmology.cosmology.WithWavenumberGrid href "" "cloelib.cosmology.cosmology.WithWavenumberGrid"
+            </code></pre>
+            <script>
+              var diagram = document.getElementById('mermaid-diagram-cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK');
+              diagram.innerHTML = diagram.innerHTML.replace(/click ([\w.]+) href "" "\1"/g, function(match, nodeID, offset) {
+                try {
+                  const link = document.getElementById("mermaid-link-" + nodeID).href;
+                  return `click ${nodeID} href "${link}" "${nodeID}"`
+                } catch (e) {
+                  return '';
+                }
+              });
+            </script>
+
+
+        <p>A <code>Perturbations</code> implementation that also exposes its <code>.k</code> grid.</p>
+<p>The nonlinear classes need both the full <code>Perturbations</code> interface (to call
+<code>matter_power_spectrum</code>/<code>growth_factor</code>/etc. on their <code>linearperturbations</code>)
+and the wavenumber grid that instance was built on, which <code>Perturbations</code>
+deliberately omits.</p>
+
+          
+
+
+
+
+
+
+
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.k" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">k</span>
 
 
@@ -19784,7 +20338,7 @@ on, which <code>Perturbations</code> deliberately omits.</p>
       <small class="doc doc-label doc-label-property"><code>property</code></small>
   </span>
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.k" class="headerlink" title="Permanent link">&para;</a></h5>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.k" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">k</span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
 </code></pre></div>
 
@@ -19801,7 +20355,7 @@ on, which <code>Perturbations</code> deliberately omits.</p>
 
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.background" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.background" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">background</span>
 
 
@@ -19809,7 +20363,7 @@ on, which <code>Perturbations</code> deliberately omits.</p>
       <small class="doc doc-label doc-label-property"><code>property</code></small>
   </span>
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.background" class="headerlink" title="Permanent link">&para;</a></h5>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.background" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">background</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></span>
 </code></pre></div>
 
@@ -19828,12 +20382,12 @@ on, which <code>Perturbations</code> deliberately omits.</p>
 <div class="doc doc-object doc-function">
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_factor</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_factor</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_factor</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -19844,8 +20398,8 @@ on, which <code>Perturbations</code> deliberately omits.</p>
 <p><span class="doc-section-title">Parameters:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-<h6 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
+<h6 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
           –
           <div class="doc-md-description">
             <p>One-dimensional NumPy or JAX array of redshifts, with
@@ -19853,8 +20407,8 @@ shape <code>(nz,)</code>.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
-<h6 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_factor(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
+<h6 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_factor(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="cloelib.cosmology.cosmology.T">T</span></code>)
           –
           <div class="doc-md-description">
             <p>One-dimensional NumPy or JAX array of wavenumbers in
@@ -19919,12 +20473,12 @@ shape <code>(nz,)</code>.</p>
 <div class="doc doc-object doc-function">
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_rate</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_rate</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_rate</span><span class="p">(</span><span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(zs)">zs</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(ks)">ks</a></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -19935,8 +20489,8 @@ shape <code>(nz,)</code>.</p>
 <p><span class="doc-section-title">Parameters:</span></p>
     <ul>
         <li class="doc-section-item field-body">
-<h6 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
+<h6 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(zs)" class="doc doc-heading doc-heading-parameter">              <b><code>zs</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(zs)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
                   <code>None</code>
 )
           –
@@ -19948,8 +20502,8 @@ default grid may raise <code>ValueError</code>.</p>
           </div>
         </li>
         <li class="doc-section-item field-body">
-<h6 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.growth_rate(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
+<h6 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(ks)" class="doc doc-heading doc-heading-parameter">              <b><code>ks</code></b>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.growth_rate(ks)" class="headerlink" title="Permanent link">&para;</a></h6>              (<code><span title="typing.Optional">Optional</span>[<span title="cloelib.cosmology.cosmology.T">T</span>]</code>, default:
                   <code>None</code>
 )
           –
@@ -20003,12 +20557,12 @@ growth rate as a function of redshift only.</p>
 <div class="doc doc-object doc-function">
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -20024,12 +20578,12 @@ growth rate as a function of redshift only.</p>
 <div class="doc doc-object doc-function">
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum_cb</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum_cb</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb" class="headerlink" title="Permanent link">&para;</a></h5>
+<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum_cb</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.matter_power_spectrum_cb(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="cloelib.cosmology.cosmology.T">T</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
@@ -20045,219 +20599,17 @@ growth rate as a function of redshift only.</p>
 <div class="doc doc-object doc-function">
 
 
-<h5 id="cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.sigma8_0" class="doc doc-heading">
+<h5 id="cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.sigma8_0" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">sigma8_0</span>
 
 
-<a href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK.sigma8_0" class="headerlink" title="Permanent link">&para;</a></h5>
+<a href="#cloelib.cosmology.EE_cosmology.LinearPerturbationsWithK.sigma8_0" class="headerlink" title="Permanent link">&para;</a></h5>
 <div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">sigma8_0</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="float">float</span></span>
 </code></pre></div>
 
     <div class="doc doc-contents ">
 
         <p>Retrieve sigma8 at z=0.</p>
-
-          
-
-    </div>
-
-</div>
-
-
-
-  </div>
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-class">
-
-
-
-<h4 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>            <span class="doc doc-object-name doc-class-name">EE2NonLinearPerturbations</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">EE2NonLinearPerturbations</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations(background)">background</span></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.cosmology.Background">Background</a></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations(linearperturbations)">linearperturbations</span></span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" href="#cloelib.cosmology.EE2_cosmology.LinearPerturbationsWithK">LinearPerturbationsWithK</a></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations(redshifts)">redshifts</span></span><span class="p">:</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">)</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-
-
-        <p>Class for nonlinear perturbations using EE2, compatible with the Perturbations protocol.</p>
-
-          
-
-
-
-
-
-
-
-
-
-
-<div class="doc doc-children">
-
-
-
-
-
-
-
-
-
-
-<div class="doc doc-object doc-function">
-
-
-<h5 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum(ks)">ks</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Compute the total matter power spectrum.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum--parameters">Parameters<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum--parameters" title="Permanent link">&para;</a></h6>
-<p>ks: numpy.ndarray
-    Wave number in h Mpc^{-1}</p>
-
-
-<details class="zs" open>
-  <summary>numpy.ndarray</summary>
-  <p>redshifts</p>
-</details>        <h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum--returns">Returns<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum--returns" title="Permanent link">&para;</a></h6>
-<p>pk: numpy.ndarray
-    Total matter power spectrum at the specified scale
-    and redshift</p>
-
-          
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h5 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">matter_power_spectrum_cb</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">matter_power_spectrum_cb</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb(ks)">ks</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Compute the CDM+baryons power spectrum.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb--parameters">Parameters<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb--parameters" title="Permanent link">&para;</a></h6>
-<p>ks: numpy.ndarray
-    Wave number in h Mpc^{-1}</p>
-
-
-<details class="zs" open>
-  <summary>numpy.ndarray</summary>
-  <p>redshifts</p>
-</details>        <h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb--returns">Returns<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.matter_power_spectrum_cb--returns" title="Permanent link">&para;</a></h6>
-<p>pk: numpy.ndarray
-    CDM+baryons power spectrum at the specified scale
-    and redshift</p>
-
-          
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h5 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_factor</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_factor</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor(zs)">zs</span></span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor(ks)">ks</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Calculate the growth factor for given redshifts and wavenumbers.</p>
-<p>.. math::
-    D(z, k) =\sqrt{P_{\rm \delta\delta}(z, k)\
-    /P_{\rm \delta\delta}(z=0, k)}\</p>
-<p>and normalizes as for :math:<code>D(z)/D(0)</code>.</p>
-<p>We use here the growth from the fluctuations without baryons.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor--parameters">Parameters:<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor--parameters" title="Permanent link">&para;</a></h6>
-<p>zs : array_like
-    Redshifts at which to calculate the growth factor.
-ks : array_like
-    Wavenumbers at which to calculate the growth factor.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor--returns">Returns:<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_factor--returns" title="Permanent link">&para;</a></h6>
-<p>np.ndarray
-    The growth factor as a function of redshift and wavenumber.</p>
-
-          
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h5 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">growth_rate</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">growth_rate</span><span class="p">(</span><span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate(zs)">zs</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n"><span title="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate(ks)">ks</span></span><span class="p">:</span> <span class="n"><span title="typing.Optional">Optional</span></span><span class="p">[</span><span class="n"><span title="numpy.ndarray">ndarray</span></span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><span title="numpy.ndarray">ndarray</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Calculate the growth rate for given redshifts and wavenumbers.</p>
-<p>We use here the growth from the fluctuations without baryons.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate--parameters">Parameters:<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate--parameters" title="Permanent link">&para;</a></h6>
-<p>zs : Optional[np.ndarray]
-    Redshifts at which to evaluate the growth rate. Defaults to <code>self.z</code>.
-ks : Optional[np.ndarray]
-    Wavenumbers at which to evaluate the growth rate.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate--returns">Returns:<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.growth_rate--returns" title="Permanent link">&para;</a></h6>
-<p>np.ndarray
-    The linear growth rate, with shape (nz,) if ks is None and (nz, nk) otherwise.</p>
-
-          
-
-    </div>
-
-</div>
-
-<div class="doc doc-object doc-function">
-
-
-<h5 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.sigma8_0" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">sigma8_0</span>
-
-
-<a href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.sigma8_0" class="headerlink" title="Permanent link">&para;</a></h5>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">sigma8_0</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n"><span title="float">float</span></span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-        <p>Calculate the sigma8 value for the current cosmology.</p>
-<h6 id="cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.sigma8_0--returns">Returns:<a class="headerlink" href="#cloelib.cosmology.EE2_cosmology.EE2NonLinearPerturbations.sigma8_0--returns" title="Permanent link">&para;</a></h6>
-<p>float
-    The sigma8 value.</p>
 
           
 
@@ -26582,7 +26934,7 @@ draws between <code>Pk_delta</code> and <code>Pk_halomodel_recipe</code>), so th
 resolves the actual linear source itself: <code>perturbations.
 linearperturbations</code> if that attribute exists (every nonlinear backend
 that's built <em>from</em> a separate linear one sets it -
-<code>HMemuNonLinearPerturbations</code>, <code>EE2NonLinearPerturbations</code>,
+<code>HMemuNonLinearPerturbations</code>, <code>EENonLinearPerturbations</code>,
 <code>BACCOemuNonLinearPerturbations</code>, <code>EmantisFofrNonLinearPerturbations</code>,
 <code>JAXNonLinearPerturbations</code>; <code>CAMBNonLinearPerturbations</code> sets the
 given one, or the linear spectra of its own CAMB run when given None),

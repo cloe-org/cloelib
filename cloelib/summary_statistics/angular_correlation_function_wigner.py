@@ -1,6 +1,5 @@
 from functools import partial
 
-import interpax
 import jax.numpy as np
 import jax
 from jax import jit
@@ -8,6 +7,7 @@ from cosmolib.data import TwoPointCorrelationFunction
 from cloelib.observables.photo import ShearTracer, PositionsTracer
 from .angular_correlation_function import AngularCorrelationFunction
 from cloelib.utils.cache import memoize_jax
+from cloelib.utils.cl_interpolation import ell_interpolation_nodes, interp_cl_log_ell
 
 
 # Each Wigner small-d element d^l_{m m'}(beta) is computed with an upward
@@ -229,33 +229,6 @@ d_2_m2_vmap = memoize_jax(_d_2_m2_vmap_compute)
 d_2_0_vmap = memoize_jax(_d_2_0_vmap_compute)
 
 
-@jit
-def _interp_cl_log_ell(ells, ell_nodes, Cl_nodes):
-    r"""
-    Interpolate Cl from ``ell_nodes`` onto ``ells``.
-
-    Uses a C2 cubic spline of \(\ell^2 C_\ell\) in \(\log\ell\), which is
-    smooth for Limber spectra. The interpolation is linear in ``Cl_nodes``,
-    so signed spectra (e.g. galaxy-galaxy lensing) are handled.
-
-    Parameters:
-        ells (jnp.ndarray): Multipoles at which Cl is wanted, shape (Nell,).
-        ell_nodes (jnp.ndarray): Multipoles at which Cl was computed, shape (Nnodes,).
-        Cl_nodes (jnp.ndarray): Cl at ``ell_nodes``, shape (Nnodes, ...).
-
-    Returns:
-        (jnp.ndarray): Cl at ``ells``, shape (Nell, ...).
-    """
-    extra_dims = (1,) * (Cl_nodes.ndim - 1)
-    l2_Cl = interpax.interp1d(
-        np.log(ells),
-        np.log(ell_nodes),
-        Cl_nodes * ell_nodes.reshape((-1,) + extra_dims) ** 2,
-        method="cubic2",
-    )
-    return l2_Cl / ells.reshape((-1,) + extra_dims) ** 2
-
-
 def _cosine_taper(ells, ell_start):
     r"""
     Cosine window that switches Cl off smoothly towards the largest multipole.
@@ -284,7 +257,13 @@ class AngularCorrelationFunctionWigner(AngularCorrelationFunction):
     """Correlation function implementation using Wigner small-d matrices."""
 
     def __init__(
-        self, angular_two_point, ells, ks, n_ell_interp=None, ell_taper_start=None
+        self,
+        angular_two_point,
+        ells,
+        ks,
+        n_ell_interp=None,
+        ell_taper_start=None,
+        ells_interpolation=None,
     ):
         """
         Initialize CorrelationFunction with an AngularTwoPoint instance.
@@ -312,11 +291,15 @@ class AngularCorrelationFunctionWigner(AngularCorrelationFunction):
                 convergence of xi(theta) with ``max(ells)``, e.g.
                 ``ells = arange(2, 60001)`` with ``ell_taper_start=30000``.
                 Must be smaller than ``max(ells)``. Defaults to None (no taper).
+            ells_interpolation (jnp.ndarray, optional): Multipoles at which Cl is
+                computed instead of ``n_ell_interp`` log-spaced ones. Must cover
+                ``ells``. Defaults to None.
         """
         self.angular_two_point = angular_two_point
         self.ells = ells
         self.ks = ks
         self.n_ell_interp = n_ell_interp
+        self.ell_nodes = ell_interpolation_nodes(ells, n_ell_interp, ells_interpolation)
         self.ell_taper_start = ell_taper_start
         if ell_taper_start is not None and not ell_taper_start < float(
             np.max(np.asarray(ells))
@@ -392,17 +375,14 @@ class AngularCorrelationFunctionWigner(AngularCorrelationFunction):
 
     def _get_Cl(self):
         """Cl at ``self.ells`` (computed directly or interpolated), optionally tapered."""
-        if self.n_ell_interp is None:
+        if self.ell_nodes is None:
             self.angular_two_point.get_Cl(self.ells, nl=0, ks=self.ks)
             Cl = self.angular_two_point.C_ell_calc
         else:
-            ells = np.asarray(self.ells, dtype=float)
-            ell_nodes = np.geomspace(ells.min(), ells.max(), self.n_ell_interp)
-            # geomspace can put the end nodes an epsilon inside [min, max], which
-            # makes interpolation at the end points return NaN; pin them exactly.
-            ell_nodes = ell_nodes.at[0].set(ells.min()).at[-1].set(ells.max())
-            self.angular_two_point.get_Cl(ell_nodes, nl=0, ks=self.ks)
-            Cl = _interp_cl_log_ell(ells, ell_nodes, self.angular_two_point.C_ell_calc)
+            self.angular_two_point.get_Cl(self.ell_nodes, nl=0, ks=self.ks)
+            Cl = interp_cl_log_ell(
+                self.ells, self.ell_nodes, self.angular_two_point.C_ell_calc, axis=0
+            )
 
         if self.ell_taper_start is not None:
             W = _cosine_taper(self.ells, self.ell_taper_start)

@@ -28,6 +28,13 @@ from cloelib.summary_statistics.beyond_limber import (
     nonlimber_cl,
 )
 from cloelib.utils.t_tildes import NonLimberGrid, default_t_tildes
+from cloelib.utils.cl_interpolation import (
+    # cloelike still imports this from here. Remove it once cloelike imports it
+    # from cloelib.utils.cl_interpolation.
+    _check_ell_coverage,  # noqa: F401
+    ell_interpolation_nodes,
+    interp_cl_log_ell,
+)
 from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c_0
 from cloelib.utils.geometry import (
     curvature,
@@ -347,34 +354,6 @@ def _resolve_w_ell(w_ell, bin_key, ns):
     thmin = kernel_dict["metadata"]["THMIN"]
     thmax = kernel_dict["metadata"]["THMAX"]
     return kernel_array, thmin, thmax
-
-
-def _check_ell_coverage(ell_nodes, ells, rtol=1e-6):
-    if not bool(np.all(np.diff(ell_nodes) > 0)):
-        raise ValueError("The multipoles of the C_ell must be strictly increasing.")
-    lo, hi = float(ell_nodes[0]), float(ell_nodes[-1])
-    ell_min, ell_max = float(np.min(ells)), float(np.max(ells))
-    if lo > ell_min * (1 + rtol) or hi < ell_max * (1 - rtol):
-        raise ValueError(
-            f"The C_ell nodes span [{lo:.10g}, {hi:.10g}] but must cover the "
-            f"integration multipoles [{ell_min:.10g}, {ell_max:.10g}]."
-        )
-
-
-def interp_cl_log_ell(ells, ell_nodes, cl_nodes):
-    """
-    Interpolate C_ell from `ell_nodes` to `ells` along the last axis.
-
-    C^2 cubic spline in log(ell) (interpax "cubic2", not-a-knot ends), linear in
-    C_ell so that sign changes (e.g. from intrinsic alignments) are fine. Raises a
-    ValueError if `ell_nodes` is not increasing or does not cover `ells`.
-    """
-    _check_ell_coverage(ell_nodes, ells)
-    x = np.log(ell_nodes)
-    fx = interpax.approx_df(x, cl_nodes, "cubic2", -1, bc_type="not-a-knot")
-    return interpax.interp1d(
-        np.log(ells), x, cl_nodes, method="cubic2", axis=-1, extrap=True, fx=fx
-    )
 
 
 def get_cosebis_from_cl(cells, ells, w_ell, ns, software=None):
@@ -1630,18 +1609,21 @@ class AngularTwoPoint:
             for key, array in C_ell_out.items()
         }
 
-    def get_cosebis(self, ells, nl, ks, w_ell, ns, ells_interpolation=None):
+    def get_cosebis(
+        self, ells, nl, ks, w_ell, ns, ells_interpolation=None, n_ell_interp=None
+    ):
         """Compute EE and BB COSEBIs from angular power spectra.
 
         Delegates to the module-level :func:`get_cosebis_from_cl`. See that
-        function for full parameter documentation. If `ells_interpolation` is
-        given, the C_ell are computed there and interpolated onto `ells`.
+        function for full parameter documentation. If `ells_interpolation` or
+        `n_ell_interp` (number of log-spaced multipoles) is given, the C_ell are
+        computed there and interpolated onto `ells`.
         """
-        if ells_interpolation is None:
+        ell_nodes = ell_interpolation_nodes(ells, n_ell_interp, ells_interpolation)
+        if ell_nodes is None:
             cells = self.get_Cl(ells, nl, ks)
         else:
-            _check_ell_coverage(ells_interpolation, ells)
-            cells = self.get_Cl(ells_interpolation, nl, ks)
+            cells = self.get_Cl(ell_nodes, nl, ks)
 
         return get_cosebis_from_cl(
             cells,

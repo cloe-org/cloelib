@@ -63,6 +63,7 @@ We welcome feedback from the **Euclid community** and beyond to refine and impro
 | NA                                                            | [BACCOemu](https://bitbucket.org/rangulo/baccoemu/)                                             | NA                                                                 |
 | NA                                                            | [e-MANTIS](https://gitlab.obspm.fr/e-mantis/e-mantis)                                           | NA                                                                 |
 | NA                                                            | [FlamingoBaryonResponseEmulator](https://github.com/FLAMINGOSIM/FlamingoBaryonResponseEmulator) | NA                                                                 |
+| NA                                                            | [BCemu](https://github.com/sambit-giri/BCemu)                                                   | NA                                                                 |
 | NA                                                            | [EuclidEmulator3](https://github.com/garico92/euclidemulator3)                                  | NA                                                                 |
 
 We do not provide installation support for `PBJ`.
@@ -78,6 +79,7 @@ Several optional dependencies enhance **cloelib** capabilities:
 - **`tensorflow`** – Needed for certain emulator backends (i.e: `HMCode2020emu`)
 - **`baccoemu`** – Required for BACCOemu nonlinear and baryonic perturbations
 - **`FlamingoBaryonResponseEmulator`** – Required for FLAMINGO baryonic suppression
+- **`BCemu`** (>= 2.1.0) – Required for BCemu baryonic suppression
 - **`euclidemulator3`** (>= 0.5.3) – Required for the EuclidEmulator nonlinear perturbations with `emulator="EE3"` (the default emulator, EuclidEmulator2, needs `euclidemu2`); EE3 will become the default once `euclidemulator3` is on PyPI
 
 These are not included in the default installation but can be installed as shown below.

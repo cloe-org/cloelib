@@ -49,6 +49,7 @@ pbjcosmo = ["pbjcosmo"]
 pybird = ["pybird-lss"]
 fastpt = ["fast-pt"]
 FlamingoBaryonResponseEmulator = ["FlamingoBaryonResponseEmulator"]
+BCemu = ["BCemu>=2.1.0"]
 # EuclidEmulator3 is not on PyPI yet: pip install git+ssh://git@github.com/garico92/euclidemulator3.git
 # >= 0.5.3: emu.lin / emu.hmc take arrays of redshifts and sim.lin_boost any k.
 euclidemulator3 = ["euclidemulator3>=0.5.3"]

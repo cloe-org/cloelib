@@ -7,7 +7,8 @@ from cloelib.cosmology.cosmology import (
     Background,
     Perturbations,
 )
-from cloelib.auxiliary.units import SPEED_OF_LIGHT
+from cloelib.utils.constants import SPEED_OF_LIGHT_KM_S as c0
+from cloelib.utils.geometry import transverse_distance
 import sys
 
 # General imports
@@ -34,8 +35,6 @@ except ImportError as e:
 
 class mochiCLASSBackground:
     """A wrapper for MOCHI_CLASS background cosmological calculations."""
-
-    c0 = SPEED_OF_LIGHT / 1000
 
     def __init__(
         self,
@@ -380,7 +379,7 @@ class mochiCLASSBackground:
         """
         H = np.array([self.results.Hubble(z) for z in zs])  # CLASS returns H in 1/Mpc
         if units == "km/s/Mpc":
-            return H * mochiCLASSBackground.c0  # Convert to km/s/Mpc
+            return H * c0  # Convert to km/s/Mpc
         elif units == "1/Mpc":
             return H
         else:
@@ -400,7 +399,7 @@ class mochiCLASSBackground:
 
     def transverse_comoving_distance(self, zs: np.ndarray) -> np.ndarray:
         """
-        Return the transverse comoving distance between two redshifts.
+        Return the transverse comoving distance f_K(chi) as a function of redshift.
 
         Args:
             zs (np.ndarray): Array of redshifts.
@@ -408,16 +407,9 @@ class mochiCLASSBackground:
         Returns:
             np.ndarray: Transverse comoving distance values.
         """
-        x = self.comoving_distance(zs)
-
-        if self.Omega_k0 == 0.0:
-            y = x
-        elif self.Omega_k0 > 0.0:
-            y = np.sinh(np.sqrt(self.Omega_k0) * x) / np.sqrt(self.Omega_k0)
-        else:
-            y = np.sin(np.sqrt(-self.Omega_k0) * x) / np.sqrt(-self.Omega_k0)
-
-        return y
+        return np.asarray(
+            transverse_distance(self.comoving_distance(zs), self.Omega_k0, self.H0)
+        )
 
     # TO-DO: Get alpha parameters and M?
     def angular_diameter_distance(self, zs: np.ndarray) -> np.ndarray:

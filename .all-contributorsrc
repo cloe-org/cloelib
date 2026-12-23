@@ -6,7 +6,7 @@
   ],
   "commitType": "docs",
   "commitConvention": "angular",
-  "contributorsPerLine": 7,
+  "contributorsPerLine": 5,
   "contributors": [
     {
       "login": "ahallcosmo",
@@ -47,7 +47,9 @@
       "profile": "https://github.com/DavidNavarroG",
       "contributions": [
         "doc",
-        "code"
+        "code",
+        "review",
+        "bug"
       ]
     },
     {
@@ -130,7 +132,8 @@
         "content",
         "data",
         "doc",
-        "talk"
+        "talk",
+        "review"
       ]
     },
     {
@@ -474,7 +477,8 @@
       "profile": "https://github.com/ivansladoljev",
       "contributions": [
         "code",
-        "ideas"
+        "ideas",
+        "review"
       ]
     },
     {
@@ -497,7 +501,8 @@
         "projectManagement",
         "mentoring",
         "promotion",
-        "ideas"
+        "ideas",
+        "bug"
       ]
     },
     {
@@ -649,7 +654,8 @@
       "profile": "https://github.com/MartinKaercher",
       "contributions": [
         "code",
-        "ideas"
+        "ideas",
+        "review"
       ]
     },
     {
@@ -771,6 +777,111 @@
       "contributions": [
         "mentoring",
         "ideas"
+      ]
+    },
+    {
+      "login": "wdassignies",
+      "name": "William D'Assignies Doumerg",
+      "avatar_url": "https://avatars.githubusercontent.com/u/89606153?v=4",
+      "profile": "https://wdassignies.github.io",
+      "contributions": [
+        "code",
+        "ideas"
+      ]
+    },
+    {
+      "login": "marioballardini",
+      "name": "marioballardini",
+      "avatar_url": "https://avatars.githubusercontent.com/u/188600397?v=4",
+      "profile": "https://github.com/marioballardini",
+      "contributions": [
+        "mentoring"
+      ]
+    },
+    {
+      "login": "sachaguer",
+      "name": "Sacha Guerrini",
+      "avatar_url": "https://avatars.githubusercontent.com/u/85949041?v=4",
+      "profile": "https://sachaguer.github.io",
+      "contributions": [
+        "bug"
+      ]
+    },
+    {
+      "login": "vilasinits",
+      "name": "Vilasini Tinnaneri",
+      "avatar_url": "https://avatars.githubusercontent.com/u/29410673?v=4",
+      "profile": "https://github.com/vilasinits",
+      "contributions": [
+        "code",
+        "ideas"
+      ]
+    },
+    {
+      "login": "alessiospuriomancini",
+      "name": "Alessio Spurio Mancini",
+      "avatar_url": "https://avatars.githubusercontent.com/u/16155457?v=4",
+      "profile": "http://www.alessiospuriomancini.org",
+      "contributions": [
+        "review"
+      ]
+    },
+    {
+      "login": "LeonorLisboa",
+      "name": "Leonor N. L. Simões",
+      "avatar_url": "https://avatars.githubusercontent.com/u/173699770?v=4",
+      "profile": "https://leonorlisboa.github.io/",
+      "contributions": [
+        "review",
+        "bug"
+      ]
+    },
+    {
+      "login": "MarcoMarinucci",
+      "name": "Marco Marinucci",
+      "avatar_url": "https://avatars.githubusercontent.com/u/62067824?v=4",
+      "profile": "https://github.com/MarcoMarinucci",
+      "contributions": [
+        "code",
+        "ideas"
+      ]
+    },
+    {
+      "login": "pierrexyz",
+      "name": "Pierre Zhang",
+      "avatar_url": "https://avatars.githubusercontent.com/u/27974627?v=4",
+      "profile": "https://github.com/pierrexyz",
+      "contributions": [
+        "review",
+        "mentoring"
+      ]
+    },
+    {
+      "login": "GreenPlanck",
+      "name": "Zhiyu Lu",
+      "avatar_url": "https://avatars.githubusercontent.com/u/108922905?v=4",
+      "profile": "https://github.com/GreenPlanck",
+      "contributions": [
+        "review"
+      ]
+    },
+    {
+      "login": "louisl3grand",
+      "name": "Louis Legrand",
+      "avatar_url": "https://avatars.githubusercontent.com/u/50632020?v=4",
+      "profile": "https://louisl3grand.github.io/",
+      "contributions": [
+        "code"
+      ]
+    },
+    {
+      "login": "mballardini",
+      "name": "mballardini",
+      "avatar_url": "https://avatars.githubusercontent.com/u/15049513?v=4",
+      "profile": "https://github.com/mballardini",
+      "contributions": [
+        "code",
+        "bug"
       ]
     }
   ]

@@ -30,13 +30,13 @@ pip install cloelib
 4. **Add optional dependencies** – Enhance with external codes and tools:
 
 ```sh
-pip install .[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]
+pip install .[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,pybird,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]
 ```
 
 > **Note:** Some shells require quoting the argument when brackets are present:
 >
 > ```sh
-> pip install ".[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]"
+> pip install ".[camb,classy,comet-emu,euclidemu2,pylevin,mpmath,tensorflow,tf-keras,cosmopower-jax,baccoemu,hiclassy,emantis,pbjcosmo,pybird,fastpt,react,mgclassy,FlamingoBaryonResponseEmulator]"
 > ```
 
 5. **Install backends not available on PyPI** – HMcode2020Emu, MGEmu (needed by the `react` module) and mochi_class are only distributed from GitHub, so they cannot be declared as extras of a package published on PyPI. Install the ones you need directly:
@@ -60,5 +60,6 @@ Several optional dependencies enhance **cloelib** capabilities:
 - **`baccoemu`** – Required for BACCOemu nonlinear and baryonic perturbations
 - **`FlamingoBaryonResponseEmulator`** – Required for FLAMINGO baryonic suppression
 - **`BCemu`** (>= 2.1.0) – Required for the BCemu baryonic suppression
+- **`euclidemulator3`** (>= 0.5.3) – Required for the EuclidEmulator nonlinear perturbations with `emulator="EE3"` (the default emulator, EuclidEmulator2, needs `euclidemu2`); EE3 will become the default once `euclidemulator3` is on PyPI (for now: `pip install git+ssh://git@github.com/garico92/euclidemulator3.git`)
 
 These are not included in the default installation but can be added as shown above as other external cosmological codes.

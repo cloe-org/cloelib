@@ -57,8 +57,10 @@ EXPECTED = {
         "HMemuLinearPerturbations": "CB_CROSS_CORRELATED",
         "HMemuNonLinearPerturbations": "CB_CROSS_CORRELATED",
     },
-    "EE2_cosmology.py": {
-        "EE2NonLinearPerturbations": "CB_CROSS_LINEAR_NU",
+    "EE_cosmology.py": {
+        "EENonLinearPerturbations": PROPERTY,  # EE2: LINEAR_NU, EE3: CORRELATED
+        "EE3LinearPerturbations": "CB_CROSS_CORRELATED",
+        "EE3HMcodePerturbations": "CB_CROSS_CORRELATED",
     },
     "baccoemu_cosmology.py": {
         "BACCOemuLinearPerturbations": "CB_CROSS_CORRELATED",
@@ -78,6 +80,10 @@ EXPECTED = {
     "cosmopower_jax_cosmology.py": {
         "_CosmoPowerLinear": "CB_CROSS_CORRELATED",
         "_CosmoPowerNonLinear": "CB_CROSS_CORRELATED",
+    },
+    "Weyl_cosmology.py": {
+        "WeylLinearPerturbations": "CB_CROSS_CORRELATED",
+        "WeylNonLinearPerturbations": PROPERTY,
     },
 }
 

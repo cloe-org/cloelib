@@ -6,7 +6,7 @@ observables.
 The SpectroPower protocol is used to define Spectroscopic observables.
 
 Supported External Codes:
-- **SpectroPower**: `comet-emu`, `PBJ`
+- **SpectroPower**: `comet-emu`, `PBJ`, `PyBird`
 - **Tracers**: `ShearTracer`, `PositionsTracer`, `GWNumberCountsTracer`,
   `GWWeakLensingTracer`
 """

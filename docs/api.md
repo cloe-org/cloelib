@@ -66,12 +66,15 @@
       show_submodules: false
       heading_level: 3
 
-::: cloelib.cosmology.EE2_cosmology
+::: cloelib.cosmology.EE_cosmology
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
+      members:
+        - EENonLinearPerturbations
+        - LinearPerturbationsWithK
 
 ::: cloelib.cosmology.baccoemu_cosmology
     options:
@@ -243,6 +246,13 @@ heading_level: 3
       show_submodules: false
       heading_level: 4
 
+::: cloelib.observables.spectro.PyBird_spectro
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 4
+
 ::: cloelib.observables.spectro.spectro
     options:
       show_root_toc_entry: true
@@ -368,21 +378,7 @@ heading_level: 3
       show_root_heading: true
       members: false
 
-::: cloelib.auxiliary.akima
-    options:
-      show_root_toc_entry: true
-      show_root_heading: true
-      show_submodules: false
-      heading_level: 3
-
 ::: cloelib.auxiliary.bnt
-    options:
-      show_root_toc_entry: true
-      show_root_heading: true
-      show_submodules: false
-      heading_level: 3
-
-::: cloelib.auxiliary.cache
     options:
       show_root_toc_entry: true
       show_root_heading: true
@@ -396,42 +392,104 @@ heading_level: 3
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.extrapolator
+::: cloelib.utils
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      members: false
+
+::: cloelib.utils.akima
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.fftlog
+::: cloelib.utils.cache
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.halo_helpers
+::: cloelib.utils.chebyshev
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.math_utils
+::: cloelib.utils.constants
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.systematics
+::: cloelib.utils.distances
     options:
       show_root_toc_entry: true
       show_root_heading: true
       show_submodules: false
       heading_level: 3
 
-::: cloelib.auxiliary.units
+::: cloelib.utils.extrapolator
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.fftlog
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.geometry
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.halo_helpers
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.math_functions
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.nonlimber_kernels
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.redshift
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.systematics
+    options:
+      show_root_toc_entry: true
+      show_root_heading: true
+      show_submodules: false
+      heading_level: 3
+
+::: cloelib.utils.t_tildes
     options:
       show_root_toc_entry: true
       show_root_heading: true
